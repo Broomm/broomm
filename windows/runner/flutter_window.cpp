@@ -28,6 +28,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   credentials_channel_ = RegisterCredentialStore(flutter_controller_->engine()->messenger());
+  remote_screen_ = broomm_remote::RegisterRemoteScreen(flutter_controller_->engine()->messenger());
   host_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.broomm/prototype",
       &flutter::StandardMethodCodec::GetInstance());
@@ -63,6 +64,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   host_channel_ = nullptr;
+  remote_screen_ = nullptr;
   credentials_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
