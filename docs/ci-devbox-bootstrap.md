@@ -127,3 +127,8 @@ including Flutter's included build. Google Maven, JitPack and the Gradle
 plugin portal keep their own URLs. Both compiler versions remain pinned by
 the builds and are available from the mirror. No workstation settings change.
 
+[Run 49352287607](https://github.com/Broomm/broomm/actions/runs/49352287607)
+failed to resolve the Kotlin Android marker in the settings plugins block.
+Register the repository listener before settings evaluation so it covers
+that block too. Flutter's included build still needs the mirror and portal
+for its project plugins when it declares no plugin repositories.

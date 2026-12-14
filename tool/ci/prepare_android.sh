@@ -37,16 +37,19 @@ def routeCentral = { repositories ->
         }
     }
 }
+// Settings plugins resolve while settings.gradle.kts is still evaluating.
+gradle.beforeSettings { settings ->
+    routeCentral(settings.pluginManagement.repositories)
+    routeCentral(settings.dependencyResolutionManagement.repositories)
+}
 gradle.settingsEvaluated { settings ->
     // Flutter's included build otherwise uses only the portal, whose
     // transitive dependencies redirect to Central. Keep plugin markers.
     def plugins = settings.pluginManagement.repositories
-    routeCentral(plugins)
-    if (!plugins.any { it instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository && it.url?.toString() == mirror }) {
+    if (plugins.isEmpty()) {
         plugins.maven { url = mirror }
+        plugins.gradlePluginPortal()
     }
-    plugins.gradlePluginPortal()
-    routeCentral(settings.dependencyResolutionManagement.repositories)
 }
 gradle.beforeProject { project ->
     routeCentral(project.repositories)
