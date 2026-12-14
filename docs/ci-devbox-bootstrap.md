@@ -92,3 +92,12 @@ wrapper JAR in a clean checkout. That failure is retained. The corrected check
 resolves and hashes the wrapper supplied by the pinned Flutter SDK; Gradle
 checks run after that environment is prepared, while Devbox checks still run
 before bootstrap. All six corrected local checks and workflow lint pass.
+
+## Windows Flutter extraction — 2026-12-14
+
+[Run 49335111829](https://github.com/Broomm/broomm/actions/runs/49335111829)
+failed on Windows 2025 with Git for Windows 2.56.1. The Flutter setup script
+called a missing `unzip` and exited 127 before Dart was available. Both Windows
+jobs now pin the [upstream ZIP fallback](https://github.com/subosito/flutter-action/commit/65e5822761c45b7f5db6a348c78e39e77e3ff2dc)
+which uses the Windows system `tar.exe` when needed. The Flutter version still
+comes from Devbox and the SDK and pub cache remain workspace-local.

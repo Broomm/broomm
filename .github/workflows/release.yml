@@ -119,7 +119,7 @@ jobs:
           $config = Get-Content devbox.json -Raw | ConvertFrom-Json
           $version = $config.packages.flutter -replace '-sdk-links$', ''
           "version=$version" >> $env:GITHUB_OUTPUT
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: runner.os == 'Windows'
         with:
           flutter-version: ${{ steps.windows-pin.outputs.version }}
@@ -359,7 +359,7 @@ jobs:
         run: |
           $config = Get-Content devbox.json -Raw | ConvertFrom-Json
           "version=$($config.packages.flutter -replace '-sdk-links$', '')" >> $env:GITHUB_OUTPUT
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: runner.os == 'Windows'
         with:
           flutter-version: ${{ steps.windows-pin.outputs.version }}
