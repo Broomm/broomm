@@ -111,3 +111,10 @@ Both Maven Central endpoints served the same POM locally with SHA-256
 `b9c3fd2ebd5484d60c5fe0db7aa10878303eeddfc93f942f735c07ba998187cc`.
 Keep the separate repo1 route for the two large compiler JARs, which had
 previously failed through the primary host. No dependency versions changed.
+
+The [main release job](https://github.com/Broomm/broomm/actions/runs/49346590684/job/151856721808)
+subsequently received HTTP 429 from the primary hostname for the same POM.
+The CI plugin repository now uses [Google's Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java#google_cloud_hosted_maven_central_mirror)
+for `org.jetbrains.kotlin`. The plugin 2.2.20 and stdlib 2.2.21 POMs matched
+the primary repository byte for byte. Compiler routing and dependency pins
+remain unchanged.

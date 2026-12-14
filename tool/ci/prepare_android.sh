@@ -50,11 +50,11 @@ gradle.settingsEvaluated { settings ->
     // which returned missing POMs on a clean release runner. Keep the existing
     // portal for plugin markers and resolve Kotlin from Central directly.
     settings.pluginManagement.repositories {
-        // Reserve repo1 for the large compiler artifacts above. It rate
-        // limited the plugin classpath on a clean hosted Android build.
+        // Both Central hostnames returned 429 for the plugin classpath on
+        // hosted runners. Use Google's Central mirror for this group only.
         maven {
             name = "kotlinPluginDependencies"
-            url = "https://repo.maven.apache.org/maven2/"
+            url = "https://maven-central.storage-download.googleapis.com/maven2/"
             content { includeGroup("org.jetbrains.kotlin") }
         }
         gradlePluginPortal()
