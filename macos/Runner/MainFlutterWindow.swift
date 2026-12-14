@@ -55,6 +55,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       guard let self = self else { return }
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
+      case "isFullscreen":
+        reply(self.styleMask.contains(.fullScreen))
       case "show":
         let overlay = args["overlay"] as? Bool ?? false
         self.present(overlay: overlay)
@@ -133,6 +135,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     // Keep decorations and the user's frame across every screen. Recreating the
     // title bar and following the emulator's changing frame also resizes Metal
     // backing surfaces while the Flutter window is hidden.
+    // A native fullscreen Space must keep its own primary window role.
+    let overlay = overlay && !styleMask.contains(.fullScreen)
     let nextLevel: NSWindow.Level = overlay ? .statusBar : .normal
     var behavior: NSWindow.CollectionBehavior = overlay ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.managed]
     if overlay, #available(macOS 13.0, *) {

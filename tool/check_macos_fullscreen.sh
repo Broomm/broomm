@@ -29,7 +29,7 @@ PLIST
   /usr/bin/codesign --force --sign - --timestamp=none "$broomm_app"
 done
 broomm_failed=0
-for broomm_mode in fullscreen windowed borderless recreated ryubing; do
+for broomm_mode in fullscreen inherited windowed borderless recreated ryubing; do
   "$broomm_fixture/Launcher.app/Contents/MacOS/check" launcher "$broomm_fixture" "$broomm_mode" || broomm_failed=1
 done
 exit "$broomm_failed"

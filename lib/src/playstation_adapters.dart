@@ -86,7 +86,7 @@ class DuckStationAdapter extends EmulatorAdapter {
         'Pad2': _sonyButtons(1, ps2: false),
       }),
     );
-    return ['-batch', '--', rom];
+    return ['-batch', if (e.fullscreen) '-fullscreen', '--', rom];
   }
 }
 
@@ -136,6 +136,13 @@ class Ps2Adapter extends EmulatorAdapter {
         'Pad2': _sonyButtons(1, ps2: true),
       }),
     );
-    return ['-datapath', Directory(e.user).parent.path, '-batch', '--', rom];
+    return [
+      '-datapath',
+      Directory(e.user).parent.path,
+      '-batch',
+      if (e.fullscreen) '-fullscreen',
+      '--',
+      rom,
+    ];
   }
 }

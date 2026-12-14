@@ -2,6 +2,16 @@ import 'package:flutter/services.dart';
 
 class DesktopHost {
   static const channel = MethodChannel('app.broomm/prototype');
+  Future<bool> isFullscreen() async {
+    try {
+      return await channel.invokeMethod<bool>('isFullscreen') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<bool> setExecutableIcon() async {
     try {
       return await channel.invokeMethod<bool>('setExecutableIcon') ?? false;

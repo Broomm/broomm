@@ -80,6 +80,6 @@ class EdenAdapter extends EmulatorAdapter {
       file.path,
       _patchPreferences(await _sonyPreferences(file), updates),
     );
-    return ['-g', rom, '-u', '0'];
+    return [if (e.fullscreen) '-f', '-g', rom, '-u', '0'];
   }
 }

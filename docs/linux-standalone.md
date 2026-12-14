@@ -1,5 +1,30 @@
 # Linux standalone emulator integration — 2026-11-02
 
+## Fullscreen launch — 2026-12-14
+
+Before mapping the first GTK window, Broomm checks for a nonempty
+`GAMESCOPE_WAYLAND_DISPLAY` or an exact, case-insensitive `gamescope`
+token in `XDG_CURRENT_DESKTOP`, `XDG_SESSION_DESKTOP` or `DESKTOP_SESSION`.
+GTK receives the monitor geometry in logical units and a fullscreen request.
+The compositor chooses the final surface size. Ordinary desktops keep
+the 1280×720 initial size. Steam identifiers alone do not change it.
+
+Play reads the current GDK fullscreen flag independently. Most adapters use
+launch arguments. RPCS3's [pinned CLI](https://github.com/RPCS3/rpcs3/blob/d08d568d/rpcs3/rpcs3.cpp)
+requires `--no-gui` for its fullscreen switch, which removes the window used
+for native pause. A [config override](https://github.com/RPCS3/rpcs3/blob/d08d568d/rpcs3/Emu/System.cpp)
+also bypasses title-specific configuration. The existing Qt UI thread instead
+requests fullscreen once on a visible [game frame](https://github.com/RPCS3/rpcs3/blob/d08d568d/rpcs3/rpcs3qt/gs_frame.h)
+after pairing. A missing API or frame is logged and leaves gameplay available.
+The startup decision does not change the existing Gamescope overlay protocol.
+
+Follow the [desktop walkthrough](../README.md#desktop-fullscreen-check).
+Native Linux, XWayland and Gaming Mode resolution and input still need a
+device check. The earlier Thor investigation records the prior policy for
+windowed launches.
+
+## Earlier integration evidence
+
 **Checkpoint — 2026-11-05:** the owner deferred Linux ARM64 investigation and
 selected [root-backed Android access](android-installation-and-saves.md#next-milestone-root-backed-storage-access)
 as the next milestone. Retain the ARM64 package, confinement, input and display

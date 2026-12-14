@@ -25,9 +25,9 @@ class NavigationSession extends PausedSession {
 class PreparingSession extends PausedSession {
   final release = Completer<void>();
   @override
-  Future<void> launch(TestGame selected) async {
+  Future<void> launch(TestGame selected, {bool fullscreen = false}) async {
     await release.future;
-    await super.launch(selected);
+    await super.launch(selected, fullscreen: fullscreen);
   }
 }
 

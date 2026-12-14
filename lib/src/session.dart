@@ -340,17 +340,17 @@ class GameSession {
     cancelProgressTransfer?.call();
   }
 
-  Future<void> launch(TestGame selected) {
+  Future<void> launch(TestGame selected, {bool fullscreen = false}) {
     if (_launchWork != null)
       return Future.error(StateError('Game preparation is already active'));
-    final work = _launch(selected);
+    final work = _launch(selected, fullscreen);
     _launchWork = work;
     return work.whenComplete(() {
       if (identical(_launchWork, work)) _launchWork = null;
     });
   }
 
-  Future<void> _launch(TestGame selected) async {
+  Future<void> _launch(TestGame selected, bool fullscreen) async {
     if (running) throw StateError('A game is already running');
     if (_guard != null)
       throw StateError('The previous session is still closing');
@@ -407,6 +407,7 @@ class GameSession {
       }
       _romPath = rom.path;
       emulator = e;
+      e.fullscreen = fullscreen;
       e.remoteScreen = remoteScreen && Platform.isMacOS;
       game = selected;
       // Keep version-sensitive native ABI addresses tied to the exact prepared executable.
@@ -495,8 +496,8 @@ class GameSession {
         await endpoint.close();
       }
       await RemoteLayout.prepare(e);
-      final args = await EmulatorAdapter.forName(e.name)
-          .prepare(e, selected, rom.path, _retroPort);
+      final adapter = EmulatorAdapter.forName(e.name);
+      final args = await adapter.prepare(e, selected, rom.path, _retroPort);
       cancellation.check();
       _revision = 0;
       _macWindowRevision = 0;
@@ -564,6 +565,9 @@ class GameSession {
         },
         if (Platform.isMacOS)
           'BROOMM_MAC_WINDOW_COMMAND': '${e.root}/mac-window-command.txt',
+        'BROOMM_START_FULLSCREEN': e.fullscreen && adapter.fullscreenViaBridge
+            ? '1'
+            : '0',
         'BROOMM_PROBE_LOG': '${e.root}/bridge.log',
         'BROOMM_SESSION': '1',
         if (Platform.isMacOS &&

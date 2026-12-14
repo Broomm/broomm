@@ -4,6 +4,9 @@ cd "$(dirname "$0")/.."
 test "$(uname -s)" = Linux
 broomm_fixture="$(mktemp -d "${TMPDIR:-/tmp}/broomm-host-test.XXXXXX")"
 trap 'rm -rf -- "$broomm_fixture"' EXIT
+"${BROOMM_LINUX_CXX:-/usr/bin/clang++-18}" -std=c++14 -Wall -Wextra -Werror \
+  tool/fixtures/gamescope_test.cc -o "$broomm_fixture/gamescope"
+"$broomm_fixture/gamescope"
 broomm_engine="$PWD/linux/flutter/ephemeral"
 broomm_executable="$broomm_fixture/data/emulators/retroarch/$(printf '1%.0s' {1..64})/RetroArch/retroarch"
 broomm_profile="$broomm_fixture/data/profiles/$(printf 'a%.0s' {1..32})/emulators/retroarch"

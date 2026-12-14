@@ -163,6 +163,7 @@ static int rpcs_pause(void) {
  if(command>=0&&toggle)toggle(qt_main);
  state=(int)__atomic_load_n(rpcs_status,__ATOMIC_ACQUIRE);return state==4?1:state==3?0:-1;
 }
+#include "linux_rpcs3_fullscreen.inc"
 static void psp_window_tick(void);
 static void session_ui(void *unused) {
  (void)unused;if(!atomic_load(&linux_active))return;
@@ -195,7 +196,10 @@ static void session_ui(void *unused) {
  static void *traced;trace_actions=session_test&&traced!=qt_main;traced=qt_main;
  struct Actions actions={0};int actual=-1;
  if(core_system_fn)actual=dolphin_pause();
- else if(rpcs_status)actual=rpcs_pause();
+ else if(rpcs_status){
+  actual=rpcs_pause();
+  if(actual>=0&&!atomic_load(&session_gate))rpcs_start_fullscreen();
+ }
  else if(getenv("BROOMM_PLAYSTATION")){qt_actions(qt_main,&actions,0);actual=qt_action_pause(&actions);}
  else {qt_actions(qt_main,&actions,0);actual=qt_action_pause(&actions);}
  if(session_test&&actual>=0) {

@@ -6,9 +6,13 @@ import 'package:broomm/src/host.dart';
 import 'package:broomm/src/pairing.dart';
 import 'package:broomm/src/pairing_gestures.dart';
 import 'package:broomm/src/session.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class RecordingHost extends DesktopHost {
+  bool fullscreen = false;
+  @override
+  Future<bool> isFullscreen() async => fullscreen;
   int shown = 0, hidden = 0;
   @override
   Future<void> show({List<double>? frame, bool overlay = false}) async {
@@ -26,11 +30,13 @@ class PausedSession extends GameSession {
   Completer<void>? pauseAck;
   int commands = 0;
   final applied = <(List<PlayerAssignment>, bool)>[];
+  final launchModes = <bool>[];
   bool alive = true, failCommands = false;
   @override
   bool get running => alive;
   @override
-  Future<void> launch(TestGame selected) async {
+  Future<void> launch(TestGame selected, {bool fullscreen = false}) async {
+    launchModes.add(fullscreen);
     alive = true;
     game = selected;
     status = null;
@@ -172,6 +178,42 @@ class MacWindowHost extends RecordingHost {
 }
 
 void main() {
+  testWidgets('a failed fullscreen query does not prevent a normal launch', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final session = PausedSession()..alive = false;
+    final model = PrototypeModel('/unused', gameSession: session);
+    addTearDown(model.dispose);
+    var queries = 0;
+    messenger.setMockMethodCallHandler(DesktopHost.channel, (call) async {
+      if (call.method == 'isFullscreen') {
+        queries++;
+        throw PlatformException(code: 'window_unavailable');
+      }
+      return null;
+    });
+    await model.select(testGames.first);
+    expect(queries, 1);
+    expect(session.launchModes, [false]);
+    expect(model.error, isNull);
+  });
+
+  test(
+    'each Play samples the launcher again after a fullscreen change',
+    () async {
+      final session = PausedSession()..alive = false;
+      final host = RecordingHost()..fullscreen = true;
+      final model = PrototypeModel('/unused', host: host, gameSession: session);
+      await model.select(testGames.first);
+      session.exit(0);
+      host.fullscreen = false;
+      await model.select(testGames.first);
+      expect(session.launchModes, [true, false]);
+      model.dispose();
+    },
+  );
+
   test('a macOS visibility acknowledgement failure uses the overlay without a notice', () async {
     final session = MacWindowSession()..alive = false;
     final host = MacWindowHost()

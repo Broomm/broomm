@@ -141,6 +141,9 @@ private final class FullscreenCheck: NSObject, NSApplicationDelegate, NSWindowDe
     config.createsNewApplicationInstance = true
     config.arguments = [mode, root.path, String(getpid())]
     config.environment = ["BROOMM_MAC_WINDOW_COMMAND": command.path]
+    if mode == "inherited" {
+      config.environment["BROOMM_START_FULLSCREEN"] = "1"
+    }
     let app = try await NSWorkspace.shared.openApplication(at: target, configuration: config)
     defer { if !app.isTerminated { app.terminate() } }
     func read() -> Snapshot? {
@@ -154,7 +157,7 @@ private final class FullscreenCheck: NSObject, NSApplicationDelegate, NSWindowDe
     try await wait("\(mode) fixture never opened") {
       guard let state = read() else { return false }
       switch mode {
-      case "windowed": return state.active && !state.nativeFullscreen && !state.coversDisplay
+      case "windowed", "inherited": return state.active && !state.nativeFullscreen && !state.coversDisplay
       case "borderless": return state.active && !state.nativeFullscreen && state.coversDisplay
       default: return state.active && state.nativeFullscreen
       }

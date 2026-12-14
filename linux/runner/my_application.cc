@@ -8,6 +8,7 @@
 #include "flutter/generated_plugin_registrant.h"
 #include "credential_store.h"
 #include "broomm_host.h"
+#include "gamescope.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -69,7 +70,21 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "broomm");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  if (broomm_host::gamescope_session()) {
+    // Gamescope can scale a small initial XWayland surface to the output.
+    // Seed the backing surface at the virtual monitor size before mapping.
+    GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+    GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+    if (!monitor) monitor = gdk_display_get_monitor(display, 0);
+    if (monitor) {
+      GdkRectangle bounds;
+      gdk_monitor_get_geometry(monitor, &bounds);
+      gtk_window_set_default_size(window, bounds.width, bounds.height);
+    }
+    gtk_window_fullscreen(window);
+  } else {
+    gtk_window_set_default_size(window, 1280, 720);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

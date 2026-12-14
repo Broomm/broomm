@@ -418,12 +418,11 @@ gate now has a verified mGBA core/configuration and an owner-created Minish Cap
 save. The remaining gate is the complete Broomm save/upload/restore/load round trip.
 
 The [Thor gameplay investigation](docs/thor-gameplay-investigation.md) separates
-the Eden/Azahar native crashes from Broomm's presentation changes. In **Emulator
-Settings**, use **Open emulator** to choose fullscreen/windowed mode for the
-active profile, close that emulator, and launch its game normally. Broomm keeps
-that choice, including on repeated launches, while still configuring private
-storage and input. melonDS receives its game path without an added fullscreen
-argument. This preview does not silently apply the diagnostic CPU/lease
+the Eden/Azahar native crashes from Broomm's presentation changes. When Broomm is windowed,
+use **Emulator Settings → Open emulator** to choose the profile's usual display
+mode where supported. Fullscreen Broomm now requests fullscreen gameplay
+for that launch. See the [desktop check](#desktop-fullscreen-check).
+This preview does not silently apply the diagnostic CPU/lease
 workarounds; physical gameplay and the reported melonDS width require owner
 verification. The Mac archive and extracted app signature are verified; it is
 ad-hoc signed and not notarized. User data and emulator installations are not
@@ -826,10 +825,39 @@ settings overlay with **R3 + Select**, resume with **Start**, then close the
 game and verify Armada regains the bottom panel. See the
 [dual-screen integration notes](docs/linux-standalone.md#ayn-thor-dual-screen-feasibility).
 
-To verify the Gamescope window handoff, launch Broomm from its Steam shortcut,
-start a game, and press **R3 + Select**. The game pauses and Broomm's settings
-overlay appears. Press **Start** to return to the game, then reopen the overlay
-and use **Close game** to return to Broomm after progress finalization.
+### Desktop fullscreen check
+
+For a local x64 Linux build, use the existing Linux Devbox setup and
+Clang 18 host from the project root. Keep the resulting bundle together
+and point the Steam shortcut at `build/linux/x64/release/bundle/broomm`.
+
+```sh
+export TARGET_PLATFORM=linux
+bash tool/ci/run.sh flutter pub get --enforce-lockfile
+bash tool/ci/run.sh dart tool/prepare_webrtc.dart
+bash tool/ci/run.sh bash tool/ci/build_linux.sh --release --no-pub --target-platform linux-x64
+```
+
+1. In Steam Gaming Mode, launch the updated Linux bundle through its Steam
+   shortcut. Broomm should fill the Game Mode display without a title bar.
+   For a useful resolution check, use a shortcut resolution above 1280×720.
+   Broomm uses the virtual display Steam exposes to the app. A lower Steam
+   resolution limit can still produce a scaled image.
+2. Pick a game whose emulator normally starts windowed. Choose **Play** and
+   finish pairing. The game should fill the screen. Press **R3 + Select**,
+   resume with **Start**, then use **Close game** and check that Broomm
+   returns fullscreen.
+3. On a normal desktop, start Broomm windowed. Enter fullscreen with the
+   window manager or the green macOS window control and launch the same game.
+   Exit the game, take Broomm out of fullscreen, then play again. The second
+   launch should follow the emulator's normal behavior. Maximizing alone
+   should have the same effect as staying windowed.
+
+**Open emulator** remains a settings action. Remote screen sessions with
+two windows in melonDS or Azahar keep their capture layout. Android
+handoff is unchanged. These checks require a configured emulator and game
+and use the ordinary save and sync flow. No Steam launch arguments or
+permanent Broomm fullscreen setting need to be removed afterward.
 
 On Linux, Broomm remembers RomM credentials and SteamGridDB keys in owner-only, unencrypted files under `private-credentials` in its data directory. After upgrading from a keyring-based build, select your existing server and profile and sign in once. Quit Broomm without using **Sign out on this device**, then relaunch and select the same profile to verify restore. **Broomm settings → Application → Use system keyring** switches stores after a restart. Each store keeps separate credentials. Sign out from the corresponding store to remove its saved sign-in.
 

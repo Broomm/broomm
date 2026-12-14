@@ -88,9 +88,11 @@ class PrototypeModel extends ChangeNotifier {
     activeController = null;
     notifyListeners();
     try {
+      final fullscreen = await host.isFullscreen();
+      if (lifetime != _lifetime) return;
       await host.show(overlay: true);
       if (lifetime != _lifetime) return;
-      await session.launch(game);
+      await session.launch(game, fullscreen: fullscreen);
       if (lifetime != _lifetime) return;
       notice = 'Waiting for the game and controller input to initialize…';
     } catch (e) {

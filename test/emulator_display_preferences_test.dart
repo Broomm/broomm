@@ -106,6 +106,32 @@ void main() {
           final args = await EmulatorAdapter.forName(name)
               .prepare(e, game, game.rom, 12345);
           expect(args, expectedArgs, reason: name);
+          e.fullscreen = true;
+          final full = await EmulatorAdapter.forName(name)
+              .prepare(e, game, game.rom, 12345);
+          switch (name) {
+            case 'RPCS3':
+              expect(full, [game.rom]);
+              expect(EmulatorAdapter.forName(name).fullscreenViaBridge, isTrue);
+            case 'Dolphin':
+              expect(full, [
+                '-u',
+                e.user,
+                '--config',
+                'Dolphin.Display.Fullscreen=True',
+                '--exec',
+                game.rom,
+              ]);
+            case 'Eden':
+              expect(full, ['-f', ...expectedArgs]);
+            default:
+              expect(full, [
+                ...expectedArgs.take(expectedArgs.length - 2),
+                '-fullscreen',
+                '--',
+                game.rom,
+              ]);
+          }
           final after = await settings.readAsString();
           if (name == 'RPCS3') {
             expect(after, original, reason: name);
@@ -163,5 +189,57 @@ void main() {
     ]);
     expect(await config.readAsString(), contains(window.trim()));
     expect(await config.readAsString(), contains('JoystickID = 0'));
+    e.fullscreen = true;
+    expect(await const MelonDsAdapter().prepare(e, game, rom.path, 0), [
+      '--fullscreen',
+      rom.path,
+    ]);
+    e.remoteScreen = true;
+    expect(await const MelonDsAdapter().prepare(e, game, rom.path, 0), [
+      rom.path,
+    ]);
   });
+
+  test(
+    'desktop launch arguments follow fullscreen without conflicting modes',
+    () async {
+      for (final name in ['RetroArch', 'Azahar', 'Ryubing', 'PPSSPP']) {
+        final dir = '${root.path}/$name';
+        final e = PreparedEmulator(
+          name,
+          dir,
+          'unused',
+          3,
+          null,
+          'core',
+          userDirectory: '$dir/launcher/portable',
+        )..fullscreen = true;
+        await Directory('${e.user}/config').create(recursive: true);
+        if (name == 'Azahar')
+          await File('${e.user}/config/qt-config.ini')
+              .writeAsString('[UI]\n[Controls]\n');
+        if (name == 'Ryubing')
+          await File(
+            '${e.user}/Config.json',
+          ).writeAsString('{"input_config":[{"motion":{},"right_joycon":{}}]}');
+        final adapter = EmulatorAdapter.forName(name);
+        Future<List<String>> launch() =>
+            adapter.prepare(e, testGames.first, 'game path', 12345);
+        final full = await launch();
+        expect(full, contains('--fullscreen'), reason: name);
+        expect(full, isNot(contains('--windowed')));
+        if (name == 'Azahar') {
+          e.remoteScreen = true;
+          final remote = await launch();
+          expect(remote, isNot(contains('--fullscreen')));
+          e.remoteScreen = false;
+        }
+        e.fullscreen = false;
+        expect(
+          (await launch()).where((arg) => arg.startsWith('--fullscreen')),
+          isEmpty,
+        );
+      }
+    },
+  );
 }

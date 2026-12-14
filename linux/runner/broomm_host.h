@@ -178,6 +178,13 @@ inline void register_host(FlView* view,GtkWindow* window) {
   fl_method_channel_set_method_call_handler(host->channel,+[](FlMethodChannel*,FlMethodCall* call,gpointer data){
     auto* host=static_cast<Host*>(data);const char* method=fl_method_call_get_name(call);FlValue* args=fl_method_call_get_args(call);
     try {
+      if (!strcmp(method, "isFullscreen")) {
+        GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(host->window));
+        g_autoptr(FlValue) value = fl_value_new_bool(
+            window && (gdk_window_get_state(window) & GDK_WINDOW_STATE_FULLSCREEN));
+        fl_method_call_respond_success(call, value, nullptr);
+        return;
+      }
       if(!strcmp(method,"show")){
         GtkWidget* window=GTK_WIDGET(host->window);
         gtk_widget_show(window);

@@ -194,6 +194,13 @@ void broomm_macos_window_tick(void *preferred, pid_t launcher, bool hide_windowe
         window = find_window((__bridge NSWindow *)preferred);
         if (!window || transitioning(window)) return;
         WindowMode mode = window_mode(window);
+        // Use the existing Space handoff on the first resume from pairing.
+        // Later menus restore whatever mode the player chose during play.
+        static bool initial_menu = true;
+        const char *launch = getenv("BROOMM_START_FULLSCREEN");
+        if (initial_menu && mode == WindowModeWindowed && launch && !strcmp(launch, "1"))
+            mode = WindowModeNativeFullscreen;
+        initial_menu = false;
         if (mode == WindowModeWindowed && !hide_windowed) {
             atomic_store(&window_ack, revision << 1);
             return;

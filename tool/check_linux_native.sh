@@ -25,6 +25,10 @@ mkdir "$broomm_fixture/process-data"
 env -u LIBRARY_PATH -u LD_LIBRARY_PATH "$broomm_c_compiler" -std=c11 -Wall -Wextra -Werror \
   "${broomm_flags[@]}" -pthread tool/fixtures/linux_control_test.c -ldl -o "$broomm_fixture/control-check"
 "$broomm_fixture/control-check"
+env -u LIBRARY_PATH -u LD_LIBRARY_PATH "$broomm_c_compiler" -std=c11 -Wall -Wextra -Werror \
+  "${broomm_flags[@]}" tool/fixtures/rpcs3_fullscreen_test.c -o "$broomm_fixture/fullscreen-check"
+"$broomm_fixture/fullscreen-check" 1
+"$broomm_fixture/fullscreen-check" 0
 
 # The Linux credential store uses the runner's existing GIO dependency.
 read -r -a broomm_gio_cflags <<< "$(pkg-config --cflags gio-2.0)"

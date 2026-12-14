@@ -94,11 +94,17 @@ Emulator Settings lists every platform reported by the active RomM server, with 
 
 Give the default emulator card a green outline. Configured cards offer **Open emulator**, without a game, for changing this profile's private Broomm settings. Hand the application to the OS and leave Broomm visible and navigable. Do not treat it as a game session, watch its lifetime, wait for its exit, restore focus on exit or require it to close before quitting Broomm. Keep the same profile-local data as gameplay and passive native file locks protecting concurrent writes. On macOS, launch complete app bundles through Launch Services, including Azahar; the private portable melonDS executable uses a detached launch. Do not run controller preparation or change system installation preferences for this action.
 
-Emulator launch arguments and session settings supply the game, private profile,
-input and other required integration controls. Leave optional fullscreen/window
-preferences to the owner in the emulator's Broomm-private settings. Do not force
-fullscreen/windowed mode through launch arguments or rewrite that preference on
-each game launch.
+On Linux, open Broomm fullscreen at the resolution exposed by Gamescope
+when running in its session. An ordinary desktop Steam launch keeps the
+normal window size.
+
+On every desktop, check Broomm's current fullscreen state when the player
+chooses Play. If fullscreen, request fullscreen gameplay for that launch,
+including when the player entered fullscreen manually. A maximized window
+does not count. Keep existing behavior when windowed and keep the required
+two-window Remote screen layouts. Leave **Open emulator** independent.
+Preserve private display preferences and allow the player to change mode
+during gameplay without forcing it back on resume.
 
 The initial emulator roster is the concrete PGCS roster: RetroArch, PCSX2, ARMSX2, Dolphin, DuckStation, RPCS3, PPSSPP, Vita3K, xemu, melonDS, Azahar, Cemu, and Ryubing. The owner additionally selected **Eden** as a Nintendo Switch alternative, **Astris for macOS** and **Citra MMJ for Android**. See the [emulator inventory](docs/emulator-support.md) for systems and host distinctions. Tight support for this small set takes priority over a general-purpose emulator framework.
 

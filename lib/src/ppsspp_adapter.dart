@@ -73,6 +73,10 @@ Pause = 1-111
 Save State = 1-132
 Load State = 1-134
 ''');
-    return ['--windowed', '--pause-menu-exit', rom];
+    return [
+      e.fullscreen ? '--fullscreen' : '--windowed',
+      '--pause-menu-exit',
+      rom,
+    ];
   }
 }

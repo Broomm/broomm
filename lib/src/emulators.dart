@@ -33,6 +33,7 @@ class PreparedEmulator {
   });
   final String name, root, executable;
   bool remoteScreen = false;
+  bool fullscreen = false;
   final String? sdlLibrary, core;
   final int sdlMajor;
   final String? userDirectory;
@@ -115,6 +116,7 @@ String _patchPreferences(
 // Each concrete adapter owns its arguments and configuration semantics.
 abstract class EmulatorAdapter {
   const EmulatorAdapter();
+  bool get fullscreenViaBridge => false;
   Future<List<String>> configurationArguments(PreparedEmulator e) async => [];
   Future<List<String>> prepare(
     PreparedEmulator e,
@@ -201,7 +203,7 @@ class MelonDsAdapter extends EmulatorAdapter {
         },
       }),
     );
-    return [rom];
+    return [if (e.fullscreen && !e.remoteScreen) '--fullscreen', rom];
   }
 }
 
@@ -402,6 +404,7 @@ class RetroArchAdapter extends EmulatorAdapter {
     );
     if (e.core == null) throw StateError('RetroArch core not prepared');
     return [
+      if (e.fullscreen) '--fullscreen',
       '-c', '${e.root}/retroarch.cfg', '-L', e.core!,
       if (sessionOptions != null) ...['--appendconfig', sessionOptions],
       // The deprecated -s option bypasses save-directory initialization in
@@ -490,7 +493,13 @@ class DolphinAdapter extends EmulatorAdapter {
     await atomicText('$cfg/GCPadNew.ini', text.toString());
     if (game.controllerTarget == ControllerTarget.wii)
       await prepareWii(e, [], 0);
-    return ['-u', e.user, '--exec', rom];
+    return [
+      '-u',
+      e.user,
+      if (e.fullscreen) ...['--config', 'Dolphin.Display.Fullscreen=True'],
+      '--exec',
+      rom,
+    ];
   }
 
   Future<void> prepareWii(
@@ -573,6 +582,10 @@ class DolphinAdapter extends EmulatorAdapter {
 
 class Rpcs3Adapter extends EmulatorAdapter {
   const Rpcs3Adapter();
+  // --fullscreen requires --no-gui, which removes the pause bridge's
+  // main window. --config would bypass the player's per-title settings.
+  @override
+  bool get fullscreenViaBridge => true;
   @override
   Future<List<String>> prepare(
     PreparedEmulator e,
@@ -725,7 +738,7 @@ class AzaharAdapter extends EmulatorAdapter {
       set('graphics_api', '2', section: 'Renderer');
     }
     await atomicText(file.path, text);
-    return [rom];
+    return [if (e.fullscreen && !e.remoteScreen) '--fullscreen', rom];
   }
 }
 
@@ -795,12 +808,15 @@ class RyubingAdapter extends EmulatorAdapter {
         },
     ];
     await atomicText(file.path, const JsonEncoder.withIndent('  ').convert(c));
-    return ['-r', e.user, rom];
+    return ['-r', e.user, if (e.fullscreen) '--fullscreen', rom];
   }
 }
 
 class AstrisAdapter extends EmulatorAdapter {
   const AstrisAdapter();
+  // Launch Services delivers the ROM as a document, without CLI options.
+  @override
+  bool get fullscreenViaBridge => true;
   @override
   Future<List<String>> prepare(
     PreparedEmulator e,

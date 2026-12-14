@@ -1,5 +1,52 @@
 # Implementation plan
 
+## Desktop fullscreen launch — 2026-12-14
+
+Linux requests fullscreen before the first map in a detected Gamescope
+session and sizes the initial window from the virtual monitor. The independent
+Play path reads GDK, AppKit or Win32 window state before showing the loading
+overlay. It passes a fresh fullscreen request to the game session each time.
+The existing Remote screen layout takes precedence for two-window capture.
+Settings-only launches and Android are unchanged.
+
+RetroArch, melonDS, Azahar, Dolphin, DuckStation, PCSX2, ARMSX2, Ryubing,
+Eden and PPSSPP use per-launch arguments. Astris and RPCS3 use the
+native bridge when gameplay starts after pairing. Later menu transitions
+continue to follow the emulator's current mode. See the
+[Linux implementation notes](docs/linux-standalone.md#fullscreen-launch--2026-12-14)
+and [owner check](README.md#desktop-fullscreen-check).
+
+On macOS 27.2.1 ARM64, working tree based on `57837a7`, Flutter analysis
+and 44 focused tests passed. Six AppKit fixture cases passed, including
+a windowed game entering fullscreen after pairing. The Gamescope environment
+detector and RPCS3 Qt window fixture also passed locally with AddressSanitizer
+and UndefinedBehaviorSanitizer. These checks use simulated session markers
+and Qt objects. Actual Linux/Windows execution, Gaming Mode resolution, and
+real emulator display and input checks were outstanding at this stage.
+
+The full Flutter run had 889 passes, one platform skip and one unrelated
+failure in `test/setup_delivery_test.dart`. The RPCS3 Intel prerequisite
+check failed because this host cannot run `/usr/bin/arch -x86_64 /usr/bin/true`
+without Rosetta. Local logs are in `build/fullscreen-complete.log`,
+`build/fullscreen-focused-final.log`, `build/fullscreen-native-final.log`
+and `build/fullscreen-analysis-complete.log`.
+
+The initial fullscreen implementation was tested on [PR #23](https://github.com/Broomm/broomm/pull/23) before being separated for main. The [bootstrap record](docs/ci-devbox-bootstrap.md)
+covers the Windows archive extractor, Maven rate limit and Mesen dependency
+resolution fixes. At `3004513`, [all main workflow jobs](https://github.com/Broomm/broomm/actions/runs/49337039447)
+passed while the separate Mesen build lacked its Dart package map.
+At `c722b0d`, [all four Mesen ABIs](https://github.com/Broomm/broomm/actions/runs/49337659848)
+and [all five app packages and desktop Flutter checks](https://github.com/Broomm/broomm/actions/runs/49337659823)
+passed. GitHub cancelled the [native macOS job](https://github.com/Broomm/broomm/actions/runs/49337659823/job/151823817727)
+before any step ran because no hosted runner acquired it. The overall run
+failed. The local universal macOS archive passed ZIP integrity and strict
+signature checks after extraction. Gamescope visual acceptance remains open.
+
+At [`803a22e`](https://github.com/Broomm/broomm/actions/runs/49341862414),
+native macOS checks passed and the macOS packaging job could not acquire a
+runner. Those PR results cover the combined branch. The standalone main
+change excludes the unmerged Wii U and desktop Remote screen work.
+
 ## Release CI recovery — 2026-11-26
 
 Remote screen was squash-merged as `0ea874d`, but its production workflow

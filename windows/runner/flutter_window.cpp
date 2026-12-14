@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "credential_store.h"
@@ -27,6 +28,25 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   credentials_channel_ = RegisterCredentialStore(flutter_controller_->engine()->messenger());
+  host_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "app.broomm/prototype",
+      &flutter::StandardMethodCodec::GetInstance());
+  host_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "isFullscreen") {
+      result->NotImplemented();
+      return;
+    }
+    HWND window = GetHandle();
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    RECT bounds{};
+    // A maximized decorated window still has a title bar and taskbar.
+    const bool fullscreen =
+        !(GetWindowLongPtr(window, GWL_STYLE) & WS_CAPTION) &&
+        GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor) &&
+        GetWindowRect(window, &bounds) && EqualRect(&bounds, &monitor.rcMonitor);
+    result->Success(flutter::EncodableValue(fullscreen));
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -42,6 +62,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  host_channel_ = nullptr;
   credentials_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
