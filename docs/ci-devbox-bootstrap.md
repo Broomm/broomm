@@ -101,3 +101,13 @@ called a missing `unzip` and exited 127 before Dart was available. Both Windows
 jobs now pin the [upstream ZIP fallback](https://github.com/subosito/flutter-action/commit/65e5822761c45b7f5db6a348c78e39e77e3ff2dc)
 which uses the Windows system `tar.exe` when needed. The Flutter version still
 comes from Devbox and the SDK and pub cache remain workspace-local.
+
+## Android Kotlin plugin downloads — 2026-12-14
+
+[Android job 151817316143](https://github.com/Broomm/broomm/actions/runs/49335634924/job/151817316143)
+received HTTP 429 twice from repo1 for the Kotlin Gradle plugin 2.2.20 POM.
+Resolve Kotlin plugin dependencies directly from `repo.maven.apache.org`.
+Both Maven Central endpoints served the same POM locally with SHA-256
+`b9c3fd2ebd5484d60c5fe0db7aa10878303eeddfc93f942f735c07ba998187cc`.
+Keep the separate repo1 route for the two large compiler JARs, which had
+previously failed through the primary host. No dependency versions changed.

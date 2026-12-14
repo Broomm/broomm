@@ -50,9 +50,11 @@ gradle.settingsEvaluated { settings ->
     // which returned missing POMs on a clean release runner. Keep the existing
     // portal for plugin markers and resolve Kotlin from Central directly.
     settings.pluginManagement.repositories {
+        // Reserve repo1 for the large compiler artifacts above. It rate
+        // limited the plugin classpath on a clean hosted Android build.
         maven {
             name = "kotlinPluginDependencies"
-            url = "https://repo1.maven.org/maven2/"
+            url = "https://repo.maven.apache.org/maven2/"
             content { includeGroup("org.jetbrains.kotlin") }
         }
         gradlePluginPortal()
