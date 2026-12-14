@@ -132,3 +132,12 @@ failed to resolve the Kotlin Android marker in the settings plugins block.
 Register the repository listener before settings evaluation so it covers
 that block too. Flutter's included build still needs the mirror and portal
 for its project plugins when it declares no plugin repositories.
+
+## Mesen build tool dependencies — 2026-12-14
+
+[Run 49337039420](https://github.com/Broomm/broomm/actions/runs/49337039420)
+exposed a missing package-resolution step on clean runners. The Dart tool
+reuses application code that now reaches Cemu's XML parser. Resolve the
+locked packages inside the project Devbox before invoking the build tool.
+Local kernel compilation and all three Mesen source and ABI tests passed.
+The workflow still checks each of the four native ABIs separately.

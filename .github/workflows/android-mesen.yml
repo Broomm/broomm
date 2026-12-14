@@ -59,6 +59,8 @@ jobs:
           refresh-cli: 'true'
           disable-nix-access-token: 'true'
           skip-nix-installation: 'true'
+      - name: Resolve locked packages for the Dart build tool
+        run: devbox run -- flutter --suppress-analytics pub get --enforce-lockfile
       - name: Stage the already licensed runner SDK privately
         run: bash tool/ci/prepare_android.sh
       - name: Build fixed source and inspect its output

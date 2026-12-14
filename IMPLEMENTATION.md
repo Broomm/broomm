@@ -27,7 +27,7 @@ The existing Remote screen layout takes precedence for two-window capture.
 Settings-only launches and Android are unchanged.
 
 RetroArch, melonDS, Azahar, Dolphin, DuckStation, PCSX2, ARMSX2, Ryubing,
-Eden and PPSSPP use per-launch arguments. Astris and RPCS3 use the
+Eden, PPSSPP and Cemu use per-launch arguments. Astris and RPCS3 use the
 native bridge when gameplay starts after pairing. Later menu transitions
 continue to follow the emulator's current mode. See the
 [Linux implementation notes](docs/linux-standalone.md#fullscreen-launch--2026-12-14)
@@ -63,6 +63,7 @@ At [`803a22e`](https://github.com/Broomm/broomm/actions/runs/49341862414),
 native macOS checks passed and the macOS packaging job could not acquire a
 runner. Those PR results cover the combined branch. The standalone main
 change excludes the unmerged Wii U and desktop Remote screen work.
+
 ## Cemu and desktop Remote screen — 2026-11-27 (in development)
 
 The owner approved full Cemu setup, launch, native saves and Remote screen,
