@@ -118,3 +118,12 @@ The CI plugin repository now uses [Google's Maven Central mirror](https://docs.c
 for `org.jetbrains.kotlin`. The plugin 2.2.20 and stdlib 2.2.21 POMs matched
 the primary repository byte for byte. Compiler routing and dependency pins
 remain unchanged.
+
+[Run 49347949489](https://github.com/Broomm/broomm/actions/runs/49347949489)
+then hit the same limit for `org.jetbrains:annotations:13.0` through the
+plugin portal. The private CI init script now routes Maven Central URLs
+through the same mirror for plugin, buildscript and project dependencies,
+including Flutter's included build. Google Maven, JitPack and the Gradle
+plugin portal keep their own URLs. Both compiler versions remain pinned by
+the builds and are available from the mirror. No workstation settings change.
+

@@ -24,47 +24,33 @@ org.gradle.workers.max=2
 org.gradle.parallel=false
 org.gradle.vfs.watch=false
 EOF
-# Keep both pinned Kotlin versions on Maven Central's alternate official
-# hostname. The hosted runner's primary hostname redirects these large JARs
-# to a GitHub release URL that returned HTTP 504. The init script covers
-# Flutter's included Gradle build as well as the Android app.
+# Hosted runners can hit HTTP 429 on both Maven Central hostnames, including
+# through plugin portal redirects. Only change Central in this private CI home.
 mkdir -p "$PWD/.tool-cache/android/gradle/init.d"
 cat > "$PWD/.tool-cache/android/gradle/init.d/kotlin-compiler.gradle" <<'EOF'
-def pinCompiler = { repositories ->
-    repositories.exclusiveContent {
-        forRepository {
-            repositories.maven {
-                name = "pinnedKotlinCompiler"
-                url = "https://repo1.maven.org/maven2/"
-            }
-        }
-        filter {
-            includeVersion("org.jetbrains.kotlin", "kotlin-compiler-embeddable", "2.2.21")
-            includeVersion("org.jetbrains.kotlin", "kotlin-compiler-embeddable", "2.4.0")
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+def routeCentral = { repositories ->
+    repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+        if (repo.url?.host in ["repo.maven.apache.org", "repo1.maven.org"] &&
+                repo.url.path in ["/maven2", "/maven2/"]) {
+            repo.url = mirror
         }
     }
 }
 gradle.settingsEvaluated { settings ->
-    // Flutter's included build has its own plugin repositories. Its Kotlin
-    // plugin classpath otherwise relies only on the portal's Central redirect,
-    // which returned missing POMs on a clean release runner. Keep the existing
-    // portal for plugin markers and resolve Kotlin from Central directly.
-    settings.pluginManagement.repositories {
-        // Both Central hostnames returned 429 for the plugin classpath on
-        // hosted runners. Use Google's Central mirror for this group only.
-        maven {
-            name = "kotlinPluginDependencies"
-            url = "https://maven-central.storage-download.googleapis.com/maven2/"
-            content { includeGroup("org.jetbrains.kotlin") }
-        }
-        gradlePluginPortal()
+    // Flutter's included build otherwise uses only the portal, whose
+    // transitive dependencies redirect to Central. Keep plugin markers.
+    def plugins = settings.pluginManagement.repositories
+    routeCentral(plugins)
+    if (!plugins.any { it instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository && it.url?.toString() == mirror }) {
+        plugins.maven { url = mirror }
     }
-    def management = settings.dependencyResolutionManagement
-    if (management.repositoriesMode.get() == org.gradle.api.initialization.resolve.RepositoriesMode.PREFER_PROJECT) {
-        gradle.beforeProject { project -> pinCompiler(project.repositories) }
-    } else {
-        pinCompiler(management.repositories)
-    }
+    plugins.gradlePluginPortal()
+    routeCentral(settings.dependencyResolutionManagement.repositories)
+}
+gradle.beforeProject { project ->
+    routeCentral(project.repositories)
+    routeCentral(project.buildscript.repositories)
 }
 EOF
 test ! -f android/key.properties
