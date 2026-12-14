@@ -224,3 +224,13 @@ files. Broomm verifies both private profile backups before requesting that
 uninstall. To reuse them, reinstall the same reviewed APK, finish its first-run
 setup, close it, and use **Set up** in Broomm again. The first Play or Open
 emulator for each RomM profile restores its archive into a new workspace.
+
+### Concurrent stop fixture — 2026-12-14
+
+The [Linux sanitizer job](https://github.com/Broomm/broomm/actions/runs/49347949489/job/151868528302)
+observed an available process immediately after the disposable tracer exited.
+That snapshot alone did not distinguish a kernel transition from an actual
+resume. Both foreign-stop cases now queue a command, require no reply while
+waiting for an untraced group stop, verify the process remains unavailable,
+and require the matching reply after explicit resume. A missing stop, early
+reply or lost child fails the check. Production process handling is unchanged.

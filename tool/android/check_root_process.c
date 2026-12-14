@@ -98,6 +98,31 @@ static void target_reply(struct target *t, char command) {
     struct pollfd p = {t->reply, POLLIN, 0}; assert(poll(&p, 1, 2000) == 1);
     assert(read(t->reply, &got, 1) == 1 && got == command);
 }
+/* A tracer can exit before the kernel has finished returning its threads
+ * to a foreign group stop. Require both the stop and a blocked command, then
+ * confirm that the same command completes only after our explicit resume. */
+static void verify_foreign_stop(struct target *t, char command) {
+    assert(write(t->commands, &command, 1) == 1);
+    struct pollfd reply = {t->reply, POLLIN, 0};
+    int64_t end = root_millis() + 1000;
+    for (;;) {
+        assert(poll(&reply, 1, 1) == 0);
+        char path[96], status[4096];
+        root_path(path, sizeof(path), t->pid, "status");
+        assert(root_read(path, status, sizeof(status) - 1) > 0);
+        char *state = strstr(status, "\nState:"), *tracer = strstr(status, "\nTracerPid:");
+        assert(state && tracer);
+        state += 7;
+        while (*state == ' ' || *state == '\t') ++state;
+        if (*state == 'T' && strtol(tracer + 11, NULL, 10) == 0) break;
+        assert(root_millis() < end);
+    }
+    assert(!root_available(t->pid));
+    assert(!kill(t->pid, SIGCONT));
+    assert(poll(&reply, 1, 2000) == 1);
+    char got;
+    assert(read(t->reply, &got, 1) == 1 && got == command);
+}
 static void target_finish(struct target *t) {
     close(t->commands); close(t->reply);
     int status; assert(waitpid(t->pid, &status, 0) == t->pid);
@@ -142,7 +167,7 @@ int main(void) {
     assert(!kill(file.pid, SIGSTOP));
     int stopped; assert(waitpid(file.pid, &stopped, WUNTRACED) == file.pid && WIFSTOPPED(stopped));
     assert(root_stop_idle(&file.request) == ROOT_BUSY);
-    assert(!kill(file.pid, SIGCONT)); target_reply(&file, 'C');
+    verify_foreign_stop(&file, 'C');
     assert(root_stop_idle(&writable) == ROOT_STOPPED); target_finish(&file);
     puts("PASS open writable save refused; foreign stop preserved; all threads released");
 
@@ -150,8 +175,7 @@ int main(void) {
     concurrent_stop = 1;
     int conflict = root_stop_idle(&racing.request); concurrent_stop = 0;
     assert(conflict == ROOT_BUSY || conflict == ROOT_CHANGED);
-    assert(!root_available(racing.pid));
-    assert(!kill(racing.pid, SIGCONT)); target_reply(&racing, '?'); target_finish(&racing);
+    verify_foreign_stop(&racing, '?'); target_finish(&racing);
     puts("PASS concurrent foreign stop refused without killing or resuming its target");
 
     struct target interrupted = target_start(0);
