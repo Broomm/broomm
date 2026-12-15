@@ -17,6 +17,27 @@ in the Intel RPCS3 prerequisite check because Rosetta is unavailable
 (`build/scale-all.log`). The universal macOS ZIP and extracted signature
 passed verification. Physical TV and other native hosts remain unverified.
 
+## Wii U desktop session corrections — 2026-12-15
+
+Working tree on `9d50661` in PR #23. A single absent title sample previously
+requested normal closure. Session control now neutralizes input and waits
+for fresh observations of an idle application for two seconds. Startup
+reports an actionable delay after 90 seconds and accepts late readiness.
+Windows shows the launcher over a paused Cemu and relinquishes that priority
+on resume or exit. The versioned layout journal now restores both windows’
+geometry. Guest disconnect cancels touch without releasing a local controller.
+See the [desktop checks](README.md#wii-u-desktop-checks).
+
+Local Apple Silicon checks passed static analysis, formatting, the focused
+desktop tests and all four original reproductions (one transient title and
+three geometry keys). The full Flutter run recorded 901 passes, one skip and
+the existing RPCS3 Intel prerequisite failure in `test/setup_delivery_test.dart`
+because Rosetta is unavailable. Logs are in `build/wiiu-all-final.log`,
+`build/wiiu-focused.log` and `build/wiiu-repros.log`. The Windows fixture
+now checks paused menu visibility, temporary topmost state, minimization
+recovery and normal launcher restoration. Native Windows and Linux execution
+of these changes and real Wii U gameplay on all desktops remain unverified.
+
 ## Desktop fullscreen launch — 2026-12-14
 
 Linux requests fullscreen before the first map in a detected Gamescope

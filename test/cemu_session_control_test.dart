@@ -14,6 +14,8 @@ class NativeCemu implements CemuControlProcess {
   Completer<bool>? heldPause;
   final pauseEntered = Completer<void>();
   bool paused = false, freezeSample = false;
+  String title = '0005000010101000';
+  bool applicationReady = true, idle = false;
   int revision = 1;
   int sample = 0;
   final commands = <(bool, bool)>[];
@@ -31,7 +33,9 @@ class NativeCemu implements CemuControlProcess {
   Future<Map<String, dynamic>?> receipt() async => {
     'pid': pid,
     'ack': revision,
-    'title': '0005000010101000',
+    'title': title,
+    'applicationReady': applicationReady,
+    'idle': idle,
     'sample': freezeSample ? sample : ++sample,
   };
   @override
@@ -69,6 +73,18 @@ void main() {
   late RawDatagramSocket reader;
   var now = 0;
   final statuses = <BridgeStatus>[], problems = <String>[];
+  void subscribe() {
+    const packet = '44535543e9030c00d8c84d2204030201020010000100000000000000';
+    reader.send(
+      Uint8List.fromList([
+        for (var i = 0; i < packet.length; i += 2)
+          int.parse(packet.substring(i, i + 2), radix: 16),
+      ]),
+      InternetAddress.loopbackIPv4,
+      control.input.port!,
+    );
+  }
+
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(CemuProcess.channel, (_) async => null);
@@ -86,17 +102,6 @@ void main() {
     await control.prepare();
     await control.attach(native);
     reader = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
-    // Independently generated native DSU subscribe request (CRC checked in the
-    // wire tests). This establishes a real local reader before readiness.
-    const packet = '44535543e9030c00d8c84d2204030201020010000100000000000000';
-    reader.send(
-      Uint8List.fromList([
-        for (var i = 0; i < packet.length; i += 2)
-          int.parse(packet.substring(i, i + 2), radix: 16),
-      ]),
-      InternetAddress.loopbackIPv4,
-      control.input.port!,
-    );
   });
   tearDown(() async {
     if (native.heldPause?.isCompleted == false)
@@ -107,7 +112,116 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(CemuProcess.channel, null);
   });
+  void refreshPad() {
+    sources.update(
+      remote: false,
+      device: 'local',
+      pad: RemotePad.neutral,
+      connected: true,
+    );
+  }
+
+  Future<void> play() async {
+    subscribe();
+    native.heldPause!.complete(true);
+    refreshPad();
+    await until(() => statuses.any((s) => s.inputReady));
+    await control.command([
+      PlayerAssignment(control.devices.single.id),
+    ], active: true);
+  }
+
+  Future<void> observe(int time, String title) async {
+    now = time;
+    refreshPad();
+    native.title = title;
+    final sample = native.sample;
+    await until(() => native.sample > sample);
+  }
+
+  test(
+    'missing titles separated by gameplay or a lost window do not end play',
+    () async {
+      await play();
+      native.idle = true;
+      await observe(1, '0000000000000000');
+      await observe(300, '0005000010101000');
+      await observe(2100, '0000000000000000');
+      native.applicationReady = false;
+      await observe(4200, '0000000000000000');
+      native.applicationReady = true;
+      await observe(4300, '0005000010101000');
+      expect(native.commands, [(true, false)]);
+      expect(statuses.last.blocked, isFalse);
+      expect(problems, isEmpty);
+    },
+  );
+
+  test('a running game without an FPS caption stays open', () async {
+    await play();
+    await observe(1, '0000000000000000');
+    await observe(5000, '0000000000000000');
+    await observe(5100, '0005000010101000');
+    expect(native.commands, [(true, false)]);
+    expect(problems, isEmpty);
+  });
+
+  test(
+    'sustained return to the Cemu application requests one normal close',
+    () async {
+      await play();
+      native.idle = true;
+      await observe(1, '0000000000000000');
+      await observe(2000, '0000000000000000');
+      expect(native.commands, [(true, false)]);
+      await observe(2001, '0000000000000000');
+      await observe(4100, '0000000000000000');
+      expect(native.commands, [(true, false), (false, true)]);
+    },
+  );
+
+  test(
+    'startup reports a missing game once and accepts a late ready title',
+    () async {
+      native.title = '0000000000000000';
+      now = 90000;
+      await until(() => problems.isNotEmpty);
+      await observe(96000, '0000000000000000');
+      expect(problems.single, contains('game'));
+      expect(native.commands, isEmpty);
+      subscribe();
+      native.heldPause!.complete(true);
+      native.title = '0005000010101000';
+      await until(() => statuses.last.inputReady);
+      expect(native.paused, isTrue);
+    },
+  );
+
+  test(
+    'a changed nonzero title blocks gameplay without closing the new title',
+    () async {
+      await play();
+      await observe(100, '0005000012345678');
+      expect(problems.single, contains('changed'));
+      expect(statuses.last.blocked, isTrue);
+      expect(native.commands, [(true, false)]);
+    },
+  );
+
+  test(
+    'startup with the right title but no DSU reader remains cancellable',
+    () async {
+      now = 90000;
+      await until(() => problems.isNotEmpty);
+      expect(problems.single, contains('DSU'));
+      expect(native.pauseEntered.isCompleted, isFalse);
+      await control.command([], active: false, quit: true);
+      expect(native.commands, [(false, true)]);
+    },
+  );
+
   test('pairing waits for actual kernel pause confirmation', () async {
+    subscribe();
     await native.pauseEntered.future;
     expect(statuses.any((s) => s.inputReady), isFalse);
     native.heldPause!.complete(true);
@@ -117,6 +231,7 @@ void main() {
     expect(problems, isEmpty);
   });
   test('replacing a source pauses its assignment and cannot silently reuse the old controller ID', () async {
+    subscribe();
     native.heldPause!.complete(true);
     sources.update(
       remote: false,
@@ -144,6 +259,7 @@ void main() {
     expect(native.commands.where((c) => c.$1), hasLength(1));
   });
   test('closing while Start is held cancels pending resume before it can activate gameplay', () async {
+    subscribe();
     native.heldPause!.complete(true);
     sources.update(
       remote: false,
@@ -163,6 +279,7 @@ void main() {
     expect(statuses.last.blocked, true);
   });
   test('resuming a long kernel pause tolerates the frozen native receipt until a fresh sample arrives', () async {
+    subscribe();
     native.heldPause!.complete(true);
     await until(() => statuses.any((s) => s.inputReady));
     native.freezeSample = true;
@@ -188,6 +305,7 @@ void main() {
   });
 
   test('an unpaused native worker that stops advancing its heartbeat blocks input and reports once', () async {
+    subscribe();
     native.heldPause!.complete(true);
     sources.update(
       remote: false,

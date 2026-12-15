@@ -20,7 +20,7 @@ acceptance is tracked in [the verification record](docs/remote-screen.md).
    host or enter its IP and port, then enter the connection code. Discovery uses
    UDP port 43187 and may be blocked by the router. Manual connection uses TCP.
    Successful connections appear under **Recent hosts** on later visits.
-3. Connect the client controller. Its input now navigates Broomm on the Mac.
+3. Connect the client controller. Its input now navigates Broomm on the host.
    The client displays **Waiting for a compatible emulator to be launched.**
 4. Launch a game using melonDS, Azahar or Cemu from the host's installed library.
    Join the forwarded controller in the existing pairing screen with L1 + R1,
@@ -108,6 +108,23 @@ the installed app's retained key. Uninstalling to change keys erases app data
 and requires the owner's explicit approval. The local Galaxy preview retains
 its private key under `.tool-cache/galaxy-preview-signing/`; preserve that
 ignored directory for later updates and keep its contents private.
+
+### Wii U desktop checks
+
+Use the [Cemu prerequisites and setup](docs/cemu-and-desktop-remote.md).
+Before connecting, use **Open emulator** to place the main and GamePad
+windows at recognizable sizes and positions, then close Cemu normally.
+
+1. Connect a remote screen and launch the game. If startup takes 90 seconds
+   after Cemu opens, check the message for the missing game or GamePad
+   connection. Wait for slow initialization or choose **Cancel launch**.
+2. Join a local controller. Hold a touch on the remote device and disconnect
+   it. The touch should release while the local controller keeps working.
+3. Press **R3 + Select/Back**. The menu should appear over the paused game.
+   Resume, then repeat in fullscreen without a remote device. On Windows the
+   launcher should disappear during gameplay and return after exit.
+4. Close the game normally and use **Open emulator** to check the original
+   geometry. Close Cemu again to release the private profile.
 
 ## Home and save-sync preview
 

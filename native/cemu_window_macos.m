@@ -22,17 +22,18 @@ void broomm_cemu_window_tick(bool playing, bool quit, uint64_t request) {
       NSString *text=value ? [NSString stringWithUTF8String:value] : @"GamePad View";
       titles=[text componentsSeparatedByString:@"|"];
     }
-    atomic_store(&game_ready,false);
-    pthread_mutex_lock(&geometry_lock);crop[0]=0;pthread_mutex_unlock(&geometry_lock);
+    // Keep the last complete observation visible during AppKit enumeration.
     NSWindow *main = nil, *pad = nil;
+    BOOL ambiguous = NO;
     for (NSWindow *window in NSApp.windows) {
       BOOL secondary=[titles containsObject:window.title];
       for(NSString *title in titles) if([window.title hasPrefix:[title stringByAppendingString:@" - FPS:"]])secondary=YES;
-      if (secondary) { if (pad) { atomic_store(&pending,false); return; } pad=window; }
+      if (secondary) { if (pad) { ambiguous=YES; break; } pad=window; }
       else if ([window.title hasPrefix:@"Cemu"] && !window.parentWindow && [window canBecomeMainWindow]) {
-        if (main) { atomic_store(&pending,false); return; } main=window;
+        if (main) { ambiguous=YES; break; } main=window;
       }
     }
+    if (ambiguous) { main=nil; pad=nil; }
     atomic_store(&application_ready,main!=nil);
     atomic_store(&game_ready,main&&[main.title containsString:@" - FPS:"]);
     if(pad) {

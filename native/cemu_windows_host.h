@@ -88,6 +88,23 @@ inline void inspect(Process& process,const Identity& identity) {
   DWORD error=GetLastError();if(locked)UnlockFileEx(writer,0,MAXDWORD,MAXDWORD,&region);CloseHandle(writer);
   if(!regular||!same||locked||error!=ERROR_LOCK_VIOLATION)throw std::string("Cemu's writer lock is not confirmed. Existing progress was kept.");
 }
+// A suspended Cemu window cannot cooperate with activation. Present only
+// Broomm's own window and release its temporary z-order on resume or exit.
+inline bool present_launcher(HWND window, bool visible, bool overlay) {
+  if (!IsWindow(window)) return false;
+  if (visible) ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                     (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
+  if (!SetWindowPos(window, visible && overlay ? HWND_TOPMOST : HWND_NOTOPMOST,
+                    0, 0, 0, 0, flags)) return false;
+  if (visible) {
+    // Windows may decline foreground activation. The paused menu remains
+    // visible and controller navigation does not depend on keyboard focus.
+    SetForegroundWindow(window);
+  }
+  return (IsWindowVisible(window) != FALSE) == visible;
+}
+
 struct PauseController {
   DWORD paused_pid=0,paused_thread=0;HANDLE paused_handle=nullptr;std::string paused_birth;
   ~PauseController(){try{resume();}catch(...) {if(paused_handle)CloseHandle(paused_handle);}}

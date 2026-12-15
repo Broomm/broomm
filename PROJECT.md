@@ -252,7 +252,10 @@ before selecting any save. Keep account 80000001 and title-common ordinary
 saves in a stable profile-private MLC across emulator upgrades, excluding other
 accounts, titles and console identity files. No save-state support is implied.
 Cemu's GamePad image is 16:9 / 854×480 for touch, distinct from DS/3DS's 4:3.
-Restore remote-only window preferences after confirmed exit. Linux native Wayland
+Keep the pause and pairing controls visible above suspended gameplay. Report
+delayed initialization with a safe cancellation option. A missing renderer
+caption alone must never close a game. Restore both windows’ positions, sizes
+and remote-only preferences after confirmed exit. Linux native Wayland
 capture and Cemu on Linux ARM64 remain unavailable in this milestone.
 
 Azahar touch and forwarded audio remain later capabilities. See the [walkthrough](README.md#remote-screen-preview) and

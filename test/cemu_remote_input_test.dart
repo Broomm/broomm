@@ -82,6 +82,20 @@ void main() {
     await peer.close();
   });
 
+  test(
+    'disconnect cancels a short touch without disconnecting a local pad',
+    () async {
+      server.pad(RemotePad.neutral, true);
+      server.touch(const RemoteTouch(true, 12, 15));
+      expect((await peer.query(_data, 0x100002, at: 0))[56], 1);
+      now = 1;
+      server.cancelTouch();
+      final released = await peer.query(_data, 0x100002, at: now);
+      expect(released[56], 0);
+      expect(released[21], 2);
+    },
+  );
+
   test('Cemu DSU requests read buttons, analog extremes and GamePad touch without an OS device', () async {
     expect(dsuCrc32(ascii.encode('123456789')), 0xcbf43926);
     _valid(await peer.query(_version, 0x100000), 24);

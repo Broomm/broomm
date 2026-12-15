@@ -52,6 +52,19 @@ int wmain(int argc,wchar_t** argv) {
   auto changed=identity;changed.birth="1";assert(refused(changed));changed=identity;changed.token[0]='b';assert(refused(changed));
   const auto other=root+L"\\other.lock";write(other,"");HANDLE other_lock=CreateFileW(other.c_str(),GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);OVERLAPPED region{};assert(LockFileEx(other_lock,LOCKFILE_EXCLUSIVE_LOCK,0,MAXDWORD,MAXDWORD,&region));changed=identity;changed.writer=utf8(other);assert(refused(changed));CloseHandle(other_lock);
   broomm_remote::PauseController pause;pause.pause(process);assert(pause.paused_pid==pid);
+  HWND launcher = CreateWindowW(L"STATIC", L"Broomm menu", WS_OVERLAPPEDWINDOW,
+      0, 0, 320, 240, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  assert(launcher);
+  assert(broomm_remote::present_launcher(launcher, true, true));
+  assert(IsWindowVisible(launcher) && (GetWindowLongPtrW(launcher, GWL_EXSTYLE) & WS_EX_TOPMOST));
+  assert(broomm_remote::present_launcher(launcher, false, false));
+  assert(!IsWindowVisible(launcher) && !(GetWindowLongPtrW(launcher, GWL_EXSTYLE) & WS_EX_TOPMOST));
+  ShowWindow(launcher, SW_MINIMIZE);
+  assert(broomm_remote::present_launcher(launcher, true, true));
+  assert(!IsIconic(launcher));
+  assert(broomm_remote::present_launcher(launcher, true, false));
+  assert(IsWindowVisible(launcher) && !(GetWindowLongPtrW(launcher, GWL_EXSTYLE) & WS_EX_TOPMOST));
+  DestroyWindow(launcher);
   write(command,token+" 2 0 1\n");assert(WaitForSingleObject(child.hProcess,200)==WAIT_TIMEOUT); // normal close cannot run while frozen
   pause.resume();ended(child,0);
   std::ifstream close_result(closed);std::string result;close_result>>result;assert(result=="normal");close_result.close();assert(refused(identity));

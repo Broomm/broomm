@@ -33,6 +33,19 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), "app.broomm/prototype",
       &flutter::StandardMethodCodec::GetInstance());
   host_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "show" || call.method_name() == "hide") {
+      const auto* args = std::get_if<broomm_remote::Map>(call.arguments());
+      const auto* value = args ? broomm_remote::field(*args, "overlay") : nullptr;
+      const auto* overlay = value ? std::get_if<bool>(value) : nullptr;
+      const bool paused = remote_screen_ && remote_screen_->paused_pid != 0;
+      if (!broomm_remote::present_launcher(GetHandle(), call.method_name() == "show",
+                                           paused && overlay && *overlay)) {
+        result->Error("window", "Windows could not change Broomm's visibility.");
+        return;
+      }
+      result->Success();
+      return;
+    }
     if (call.method_name() != "isFullscreen") {
       result->NotImplemented();
       return;

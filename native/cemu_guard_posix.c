@@ -57,7 +57,7 @@ static bool identity(void) {
   return true;
 }
 
-static bool publish(uint64_t title, int paused) {
+static bool publish(uint64_t title, bool idle) {
   char pending[4096];
   if (snprintf(pending, sizeof(pending), "%s.XXXXXX", status_path) >= (int)sizeof(pending)) return false;
   int fd = mkstemp(pending);
@@ -65,9 +65,9 @@ static bool publish(uint64_t title, int paused) {
   FILE *file = fdopen(fd, "w");
   if (!file) { close(fd); unlink(pending); return false; }
   int result = fprintf(file,
-    "{\"version\":1,\"pid\":%d,\"token\":\"%s\",\"ack\":%llu,\"sample\":%llu,\"applicationReady\":%s,\"paused\":%d,"
+    "{\"version\":1,\"pid\":%d,\"token\":\"%s\",\"ack\":%llu,\"sample\":%llu,\"applicationReady\":%s,\"paused\":0,\"idle\":%s,"
     "\"title\":\"%016llx\",\"seconds\":%llu,\"microseconds\":%llu,\"birth\":\"%s\",\"remoteCapture\":[",
-    getpid(), nonce, revision, ++sample, broomm_cemu_application_ready()?"true":"false", paused, (unsigned long long)title, birth_seconds, birth_microseconds, birth_ticks);
+    getpid(), nonce, revision, ++sample, broomm_cemu_application_ready()?"true":"false", idle?"true":"false", (unsigned long long)title, birth_seconds, birth_microseconds, birth_ticks);
   double geometry[5];bool failed=result<0;
   if(broomm_cemu_window_geometry(geometry))for(int i=0;i<5;++i)if(fprintf(file,"%s%.4f",i?",":"",geometry[i])<0)failed=true;
   if(fputs("]}\n",file)==EOF)failed=true;
@@ -124,13 +124,16 @@ static void *worker(void *unused) {
     command();
     const char *supervised=getenv("BROOMM_CEMU_SUPERVISED");
     if(normal_quit || (supervised && !strcmp(supervised,"1") && getppid()!=launcher)) {quitting=true;active=false;}
+    // Only an observed stopped system can confirm idle. Window enumeration
+    // and renderer captions may be unavailable while a game is running.
+    const bool idle = native_running && !__atomic_load_n(native_running,__ATOMIC_ACQUIRE);
     uint64_t title = native_title && native_running ?
-      (__atomic_load_n(native_running,__ATOMIC_ACQUIRE) ? __atomic_load_n(native_title,__ATOMIC_ACQUIRE) : 0) : title_id();
+      (idle ? 0 : __atomic_load_n(native_title,__ATOMIC_ACQUIRE)) : title_id();
     broomm_cemu_window_tick(active, quitting, revision);
     if(!broomm_cemu_window_ready()) title=0;
     // The host confirms suspension through the kernel, never a status flag.
     // Diagnostic publication must not abort a game or compromise its saves.
-    if(!publish(title, 0)) {
+    if(!publish(title, idle)) {
       static unsigned failures;
       if((failures++ % 160)==0)fputs("Broomm Cemu status publication failed; local progress remains owned.\n",stderr);
     }

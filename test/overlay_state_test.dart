@@ -214,6 +214,34 @@ void main() {
     },
   );
 
+  test('Cemu startup warning stays visible until pairing is ready', () async {
+    final session = PausedSession()..alive = false;
+    final host = RecordingHost();
+    final model = PrototypeModel('/unused', host: host, gameSession: session);
+    addTearDown(model.dispose);
+    await model.select(
+      const LaunchGame(
+        'wiiu',
+        'Game',
+        'Wii U',
+        'Cemu',
+        'game.wua',
+        1,
+        0,
+        target: ControllerTarget.wiiu,
+      ),
+    );
+    session.onControlLost!('Waiting for DSU');
+    session.emit(paused: 0, inputReady: false);
+    expect(model.screen, Screen.loading);
+    expect(model.error, 'Waiting for DSU');
+    expect(session.running, isTrue);
+    session.emit();
+    await Future<void>.delayed(Duration.zero);
+    expect(model.screen, Screen.pairing);
+    expect(model.error, isNull);
+  });
+
   test('a macOS visibility acknowledgement failure uses the overlay without a notice', () async {
     final session = MacWindowSession()..alive = false;
     final host = MacWindowHost()

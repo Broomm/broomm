@@ -417,6 +417,7 @@ class RemoteScreenService extends ChangeNotifier with WidgetsBindingObserver {
       _pending--;
       if (identical(_guest, socket)) {
         _guest = null;
+        cemuControllers.cancelTouch();
         _guestWebRtc = false;
         onEvent?.call('Remote screen disconnected from this host');
         _frameBusy = false;

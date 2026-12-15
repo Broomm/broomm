@@ -554,6 +554,9 @@ class PrototypeModel extends ChangeNotifier {
     final lifetime = _lifetime;
     _opening = false;
     _initialPresentation = screen == Screen.loading;
+    if (_initialPresentation && loadingGame?.emulator == 'Cemu') {
+      _startupPauseTimedOut = true;
+    }
     busy = false;
     gestures.reset();
     if (screen != Screen.loading) screen = Screen.pairing;

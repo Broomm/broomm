@@ -58,7 +58,12 @@ struct Remote : PauseController {
         throw std::string("Another debugger owns Cemu, or Windows could not verify its pause controller. Input remains blocked.");
       if(const auto* wanted=field(args,"paused")) {
         const auto* value=std::get_if<bool>(wanted);if(!value)throw std::string("Invalid Cemu pause request.");
-        if(*value)pause(process);else if(paused_pid==process.pid&&paused_birth==process.birth)resume();
+        if (*value) {
+          pause(process);
+        } else if (paused_pid == process.pid && paused_birth == process.birth) {
+          AllowSetForegroundWindow(process.pid);
+          resume();
+        }
       }
       return Value(Map{{Value("paused"),Value(paused_pid==process.pid&&paused_birth==process.birth)}});
     }

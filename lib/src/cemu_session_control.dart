@@ -25,7 +25,7 @@ class CemuSessionControl {
   final CemuRemoteInput input;
   final _devices = <int, CemuControllerSample>{};
   StreamSubscription<CemuControllerSample>? _samples;
-  StreamSubscription<RemoteTouch>? _touch;
+  StreamSubscription<RemoteTouch?>? _touch;
   Timer? _timer;
   CemuControlProcess? process;
   List<PlayerAssignment> _players = [];
@@ -39,6 +39,9 @@ class CemuSessionControl {
   String _reason = 'initial';
   int _intent = 0;
   bool _quitting = false;
+  int _startupAt = 0;
+  bool _startupReported = false;
+  int? _missingSince;
   int _nativeSample = -1, _nativeAt = 0;
   Future<void> _operations = Future.value();
 
@@ -47,7 +50,11 @@ class CemuSessionControl {
     for (final source in sources.current) _receive(source);
     _samples = sources.samples.listen(_receive);
     _touch = sources.touches.listen((touch) {
-      input.touch(_active ? touch : RemoteTouch.released);
+      if (!_active || touch == null) {
+        input.cancelTouch();
+      } else {
+        input.touch(touch);
+      }
     });
   }
 
@@ -65,6 +72,7 @@ class CemuSessionControl {
     await CemuProcess.channel
         .invokeMethod<void>('gameController', child.target)
         .timeout(const Duration(seconds: 2));
+    _startupAt = sources.milliseconds;
     _timer = Timer.periodic(
       const Duration(milliseconds: 32),
       (_) => unawaited(_poll()),
@@ -99,14 +107,32 @@ class CemuSessionControl {
       final receipt = await child.receipt();
       if (_closed) return;
       final sampledAt = sources.milliseconds;
+      if (!_ready &&
+          !_quitting &&
+          !_startupReported &&
+          sampledAt - _startupAt >= 90000 &&
+          (receipt?['title'] != title || !input.hasReader)) {
+        _startupReported = true;
+        final reason = receipt == null
+            ? 'The native bridge is not reporting.'
+            : receipt['title'] != title
+            ? 'Check Cemu for a game loading error or a different title.'
+            : 'Cemu has not connected to the GamePad. Check the DSU controller profile.';
+        problem(
+          'Cemu is still waiting for startup. $reason Use Cancel launch to close Cemu safely, or wait if it is still loading.',
+        );
+        return;
+      }
       if (receipt == null) {
+        _missingSince = null;
         if (_ready && sampledAt - _nativeAt > 2000)
           throw StateError(
             'Cemu’s native controller bridge stopped reporting. Close its window normally.',
           );
         return;
       }
-      if (receipt['sample'] != _nativeSample) {
+      final fresh = receipt['sample'] != _nativeSample;
+      if (fresh) {
         _nativeSample = receipt['sample'];
         _nativeAt = sampledAt;
       }
@@ -114,16 +140,33 @@ class CemuSessionControl {
         throw StateError(
           'Cemu’s native controller bridge stopped updating. Close its window normally.',
         );
-      if (_ready && receipt['title'] == '0000000000000000' && !_quitting) {
-        _quitting = true;
-        await command([], active: false, quit: true);
-        return;
+      final missing = receipt['title'] == '0000000000000000';
+      if (_ready && missing && !_quitting) {
+        // A transient loss of the FPS caption is not a game stop. Require
+        // advancing observations of the application outside kernel pause.
+        if (receipt['idle'] != true ||
+            receipt['applicationReady'] != true ||
+            _paused != 0) {
+          _missingSince = null;
+        } else if (fresh) {
+          _missingSince ??= sampledAt;
+          if (sampledAt - _missingSince! >= 2000) {
+            await command([], active: false, quit: true);
+            return;
+          }
+        }
+      } else {
+        _missingSince = null;
       }
-      if (_ready && receipt['title'] != title && !_quitting)
+      if (_ready && !missing && receipt['title'] != title && !_quitting)
         throw StateError(
           'Cemu changed the running title. Close it normally before continuing.',
         );
-      if (!_ready && !_failed && receipt['title'] == title && input.hasReader) {
+      if (!_ready &&
+          !_quitting &&
+          !_failed &&
+          receipt['title'] == title &&
+          input.hasReader) {
         if (!await child.state(paused: true))
           throw StateError('Cemu did not confirm startup pause.');
         _paused = 1;
@@ -143,7 +186,7 @@ class CemuSessionControl {
       final chord = (buttons & ((1 << 8) | (1 << 4))) == ((1 << 8) | (1 << 4));
       if (_active && chord && !_chord) unawaited(_requestPause('menu'));
       _chord = chord;
-      if (_active && _paired && _paused == 0 && selected != null) {
+      if (!missing && _active && _paired && _paused == 0 && selected != null) {
         var pad = selected.pad;
         if (_players.single.swapFaces) {
           final bits = pad.buttons;
@@ -192,6 +235,7 @@ class CemuSessionControl {
     final intent = ++_intent;
     if (quit) _quitting = true;
     if (!active) {
+      _missingSince = null;
       _active = false;
       input.pad(RemotePad.neutral, false);
     }

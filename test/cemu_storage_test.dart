@@ -89,6 +89,75 @@ void main() {
     );
   });
 
+  for (final anchor in ['portable', 'Cemu/portable']) {
+    test(
+      'restores moved windows at $anchor and removes new geometry',
+      () async {
+        portable = '$root/launcher/${'a' * 64}/$anchor';
+        final file = await write(
+          '$portable/settings.xml',
+          '<content><window_position><x>-100</x><y>10</y></window_position><window_size><x>800</x><y>600</y></window_size></content>',
+        );
+        await CemuRemoteLayout.prepare(emulator());
+        await file.writeAsString(
+          patchCemuSettings(await file.readAsString(), {
+            for (final key in [
+              'window_position',
+              'window_size',
+              'pad_position',
+            ])
+              key: <String, Object>{'x': 123, 'y': 456},
+          }),
+        );
+        await CemuRemoteLayout.restore(root);
+        final settings = cemuXml(
+          await file.readAsString(),
+          'content',
+        ).rootElement;
+        expect(
+          settings.getElement('window_position')!.getElement('x')!.innerText,
+          '-100',
+        );
+        expect(
+          settings.getElement('window_size')!.getElement('y')!.innerText,
+          '600',
+        );
+        expect(settings.getElement('pad_position'), isNull);
+      },
+    );
+  }
+
+  test(
+    'legacy journal restores only settings recorded by that version',
+    () async {
+      final file = await write(
+        '$portable/settings.xml',
+        '<content><pad_position><x>20</x></pad_position><open_pad>true</open_pad></content>',
+      );
+      await progressWrite(CemuRemoteLayout.journal(root), {
+        'version': 1,
+        'config': 'launcher/${'a' * 64}/Cemu/portable/settings.xml',
+        'keys': {
+          'fullscreen': null,
+          'open_pad': '<open_pad>false</open_pad>',
+          'pad_size': null,
+          'pad_maximized': null,
+          'window_maximized': null,
+        },
+      });
+      await CemuRemoteLayout.restore(root);
+      final settings = cemuXml(
+        await file.readAsString(),
+        'content',
+      ).rootElement;
+      expect(
+        settings.getElement('pad_position')!.getElement('x')!.innerText,
+        '20',
+      );
+      expect(settings.getElement('open_pad')!.innerText, 'false');
+    },
+  );
+
   test('remote layout restores only owned preferences after interruption and launcher change', () async {
     final config = await write(
       '$portable/settings.xml',

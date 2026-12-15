@@ -62,7 +62,10 @@ Native title identity is independent of RomM names and file basenames.
 
 `cemu-remote-layout.json` records owned window preferences and their exact old
 anchor before modification; restoration preserves unrelated native preferences.
-Keep it until the emulator has exited and restoration completes. Reset emulator
+Version 2 also records the main window position and size and the GamePad
+position. Recovery reads version 1 journals using only the five preferences
+they recorded. Keep the journal until the emulator exits and restoration
+completes. Reset emulator
 settings removes known settings, controller profiles and shader/catalogue caches,
 while retaining the MLC, console identity and unrelated files. Managed removal
 preserves profiles and progress, as for the other adapters. Normal setup uses the
@@ -109,6 +112,22 @@ The XML package decision and upstream protocol evidence are in
 [the research record](research/cemu-remote-screen.md). Approved xml 7.1.0 is pure
 Dart/MIT; pubspec.lock pins its dependencies. XML input is size/depth bounded,
 DTD/entity declarations are rejected and malformed settings preserve prior data.
+
+## Startup and window handoff
+
+After application admission, the host reports missing game, bridge or DSU
+readiness once at 90 seconds. Pairing can still complete. Cancel launch
+requests normal closure and preserves writer exclusion. A missing game title
+neutralizes input. Automatic closure requires fresh idle observations over
+two seconds with the application window present and the process unpaused.
+Linux and macOS use Cemu's running flag. Windows checks the pinned 2.6 idle
+caption, excluding the loading and FPS captions.
+
+Windows temporarily places the launcher above a confirmed paused game and
+removes that priority on hide or normal presentation. Each play revision
+requests foreground access for the verified child and raises its primary
+window. Windows can decline foreground activation. Disconnecting a guest
+cancels held GamePad touch immediately, even during the minimum tap duration.
 
 ## Verification boundary
 

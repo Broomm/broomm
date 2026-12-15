@@ -40,6 +40,7 @@ static DWORD WINAPI worker(void*) {
   auto symbol=GetProcAddress(GetModuleHandleW(nullptr),"gameMeta_getTitleId");Title title=nullptr;
   static_assert(sizeof(title)==sizeof(symbol),"Cemu title function ABI changed");memcpy(&title,&symbol,sizeof(title));
   if(!title)ExitProcess(78);
+  bool raised=false;
   for(;;) {
     FILE* file=nullptr;
     if(_wfopen_s(&file,command_path.c_str(),L"rb")==0&&file) {
@@ -47,7 +48,9 @@ static DWORD WINAPI worker(void*) {
       int count=fscanf_s(file,"%64s %llu %d %d %c",received,static_cast<unsigned>(sizeof(received)),&next,&active,&quit,&extra,1u);
       fclose(file);
       if(count==4&&!strcmp(received,token)&&next>revision&&(active==0||active==1)&&(quit==0||quit==1)) {
-        revision=next;playing=active!=0;quitting=quit!=0;
+        // The pause command can be superseded while the worker is frozen.
+        // Each new play revision must be able to raise the main window.
+        revision=next;playing=active!=0;quitting=quit!=0;raised=false;
       }
     }
     if(launcher&&WaitForSingleObject(launcher,0)==WAIT_OBJECT_0){playing=false;quitting=true;}
@@ -67,15 +70,16 @@ static DWORD WINAPI worker(void*) {
       }
     }
     wchar_t window_title[1024]{};if(main)GetWindowTextW(main,window_title,1024);
+    // The pinned 2.6 idle caption has neither the loading nor FPS suffix.
+    const bool idle=wcscmp(window_title,L"Cemu 2.6")==0;
     const bool ready=wcsstr(window_title,L" - FPS:")!=nullptr;
     static unsigned long long closed_revision=~0ULL;
     if(main&&quitting&&revision!=closed_revision){PostMessageW(main,WM_CLOSE,0,0);closed_revision=revision;}
-    static bool raised=false;
     if(!playing)raised=false;
     if(main&&playing&&(!raised||(pad&&GetForegroundWindow()==pad))){SetForegroundWindow(main);raised=true;}
     char output[512];int n=snprintf(output,sizeof(output),
-      "{\"version\":1,\"pid\":%lu,\"token\":\"%s\",\"ack\":%llu,\"sample\":%llu,\"applicationReady\":%s,\"paused\":0,\"title\":\"%016llx\",\"birth\":\"%llu\"}\n",
-      GetCurrentProcessId(),token,revision,++sample,main?"true":"false",ready?title():0,birth);
+      "{\"version\":1,\"pid\":%lu,\"token\":\"%s\",\"ack\":%llu,\"sample\":%llu,\"applicationReady\":%s,\"paused\":0,\"idle\":%s,\"title\":\"%016llx\",\"birth\":\"%llu\"}\n",
+      GetCurrentProcessId(),token,revision,++sample,main?"true":"false",idle?"true":"false",ready?title():0,birth);
     const auto pending=status_path+L".pending";
     HANDLE out=CreateFileW(pending.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
     if(out!=INVALID_HANDLE_VALUE) {

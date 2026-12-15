@@ -9,12 +9,18 @@ import '../progress/files.dart';
 /// Only the owned second-window settings are restored after the writer exits.
 /// A versioned portable anchor remains in the durable journal across upgrades.
 class CemuRemoteLayout {
-  static const keys = {
+  static const _legacyKeys = {
     'fullscreen',
     'open_pad',
     'pad_size',
     'pad_maximized',
     'window_maximized',
+  };
+  static const keys = {
+    ..._legacyKeys,
+    'window_position',
+    'window_size',
+    'pad_position',
   };
   static File journal(String root) => File('$root/cemu-remote-layout.json');
   static Future<void> prepare(PreparedEmulator e) async {
@@ -37,7 +43,7 @@ class CemuRemoteLayout {
         .replaceAll('\\', '/');
     _path(relative);
     await progressWrite(journal(e.root), {
-      'version': 1,
+      'version': 2,
       'config': relative,
       'keys': saved,
     });
@@ -63,16 +69,18 @@ class CemuRemoteLayout {
     final record = journal(root);
     if (!await record.exists()) return;
     final data = await progressJson(record);
-    if (data['version'] != 1 ||
+    // Older journals have no evidence of the original window positions.
+    final recorded = data['version'] == 1 ? _legacyKeys : keys;
+    if ((data['version'] != 1 && data['version'] != 2) ||
         data['config'] is! String ||
         data['keys'] is! Map ||
-        (data['keys'] as Map).length != keys.length ||
-        !keys.every((key) => (data['keys'] as Map).containsKey(key)))
+        (data['keys'] as Map).length != recorded.length ||
+        !recorded.every((key) => (data['keys'] as Map).containsKey(key)))
       throw const FormatException('Invalid Cemu layout recovery.');
     _path(data['config']);
     final file = await progressFile(Directory(root), data['config']);
     final document = cemuXml(await readCemuXml(file), 'content');
-    for (final key in keys) {
+    for (final key in recorded) {
       final nodes = document.rootElement.findElements(key).toList();
       if (nodes.length > 1)
         throw const FormatException('Duplicate Cemu window settings.');

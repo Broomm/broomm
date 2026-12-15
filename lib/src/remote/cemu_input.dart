@@ -83,10 +83,13 @@ class CemuRemoteInput {
     _pad = value;
     _present = present;
     _padAt = _now;
-    if (!present) {
-      _touch = RemoteTouch.released;
-      _releasePending = false;
-    }
+    if (!present) cancelTouch();
+  }
+
+  // Disconnects must bypass the minimum tap duration.
+  void cancelTouch() {
+    _touch = RemoteTouch.released;
+    _releasePending = false;
   }
 
   void touch(RemoteTouch value) {

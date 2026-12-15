@@ -23,13 +23,15 @@ class CemuControllerSources {
   final int Function()? _milliseconds;
   final _clock = Stopwatch()..start();
   final _samples = StreamController<CemuControllerSample>.broadcast(sync: true);
-  final _touches = StreamController<RemoteTouch>.broadcast(sync: true);
+  final _touches = StreamController<RemoteTouch?>.broadcast(sync: true);
   final _current = <bool, (Object?, CemuControllerSample)>{};
   int _next = 1;
   bool _closed = false;
   int get milliseconds => _milliseconds?.call() ?? _clock.elapsedMilliseconds;
   Stream<CemuControllerSample> get samples => _samples.stream;
-  Stream<RemoteTouch> get touches => _touches.stream;
+
+  /// A null event cancels even a tap still inside its minimum duration.
+  Stream<RemoteTouch?> get touches => _touches.stream;
   Iterable<CemuControllerSample> get current =>
       _current.values.map((e) => e.$2);
 
@@ -66,6 +68,10 @@ class CemuControllerSources {
     if (!_closed) _touches.add(value);
   }
 
+  void cancelTouch() {
+    if (!_closed) _touches.add(null);
+  }
+
   Future<void> close() async {
     if (_closed) return;
     for (final entry in _current.values) {
@@ -79,7 +85,7 @@ class CemuControllerSources {
         ),
       );
     }
-    _touches.add(RemoteTouch.released);
+    cancelTouch();
     _closed = true;
     _current.clear();
     await _samples.close();
