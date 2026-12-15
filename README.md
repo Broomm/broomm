@@ -135,9 +135,15 @@ Keep the data folder when removing the preview.
    appear first and show their names beside their icons. Down returns to
    the selected tile. The mint-to-teal focus ring follows controller and
    keyboard focus across the UI, including on the profile picker.
-3. In **Broomm settings → Appearance → UI scale**, choose 50%, 75%, 90%, 100%,
-   110%, 125% or 150%. **Logo scale** offers the same choices for just the
-   Home game logo. The 100% logo fits within 780 × 192 logical pixels.
+3. Under **Broomm settings → Appearance**, use the **UI scale** and **Logo
+   scale** sliders to choose 25% through 400% in 25 percentage point steps.
+   Press left or right on the controller or keyboard, or drag and release
+   to apply the displayed percentage. On a 4K TV, try 200% UI and 100% logo
+   first. The logo scales with the UI, and its own slider adjusts only the
+   Home game logo. Artwork fits around the Play and Options controls.
+   If a smaller window limits the UI scale, the slider shows both the
+   saved choice and the percentage in use. Enlarge the window to restore
+   the saved size automatically. Set both sliders to 100% to reset them.
    **Logo spacing** offers Very close, Close, Default, Far and Very far.
    These preferences survive restart. Enable Reduce motion for instant tile changes.
    On Android, swipe in from a screen edge to reveal the system bars.

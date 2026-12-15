@@ -65,6 +65,21 @@ void main() {
     await t.binding.setSurfaceSize(size);
   }
 
+  Future<void> waitForIdle() async {
+    if (!model.busy) return;
+    final idle = Completer<void>();
+    void listener() {
+      if (!model.busy && !idle.isCompleted) idle.complete();
+    }
+
+    model.addListener(listener);
+    try {
+      await idle.future.timeout(const Duration(seconds: 3));
+    } finally {
+      model.removeListener(listener);
+    }
+  }
+
   Future<void> press(
     WidgetTester t,
     LogicalKeyboardKey key, {
@@ -74,19 +89,7 @@ void main() {
       await t.runAsync(() async {
         await t.sendKeyEvent(key);
         await Future<void>.delayed(Duration.zero);
-        if (model.busy) {
-          final idle = Completer<void>();
-          void listener() {
-            if (!model.busy && !idle.isCompleted) idle.complete();
-          }
-
-          model.addListener(listener);
-          try {
-            await idle.future.timeout(const Duration(seconds: 3));
-          } finally {
-            model.removeListener(listener);
-          }
-        }
+        await waitForIdle();
       });
     } else {
       await t.sendKeyEvent(key);
@@ -327,53 +330,131 @@ void main() {
       await press(t, LogicalKeyboardKey.arrowLeft);
       await press(t, LogicalKeyboardKey.gameButtonA);
       expect(model.screen, ShellScreen.settings);
-      Future<void> chooseScale(String key, bool Function() applied) async {
-        final button = find.byKey(ValueKey(key));
-        await Scrollable.ensureVisible(t.element(button));
-        await t.pumpAndSettle();
-        await t.runAsync(() async {
-          final saved = Completer<void>();
-          void listener() {
-            if (!model.busy && applied() && !saved.isCompleted)
-              saved.complete();
-          }
-
-          model.addListener(listener);
-          try {
-            await t.tap(button);
-            await saved.future.timeout(const Duration(seconds: 3));
-          } finally {
-            model.removeListener(listener);
-          }
-        });
-        await t.pumpAndSettle();
-      }
-
-      await chooseScale('ui-scale-125', () => model.preferences.uiScale == 125);
-      expect(t.getRect(profile).height, closeTo(height * 1.25, 1));
-      await chooseScale(
-        'logo-scale-150',
-        () => model.preferences.logoScale == 150,
-      );
-      expect(t.getRect(profile).height, closeTo(height * 1.25, 1));
-      await chooseScale('ui-scale-50', () => model.preferences.uiScale == 50);
+      final ui = find.byKey(const ValueKey('ui-scale'));
+      final logo = find.byKey(const ValueKey('logo-scale'));
+      await Scrollable.ensureVisible(t.element(ui));
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        await t.tapAt(t.getRect(ui).centerLeft + const Offset(2, 0));
+        await waitForIdle();
+      });
+      await t.pumpAndSettle();
+      expect(model.preferences.uiScale, 25);
+      expect(t.getRect(profile).height, closeTo(height * .25, 1));
+      await press(t, LogicalKeyboardKey.arrowRight, io: true);
+      expect(model.preferences.uiScale, 50);
       expect(t.getRect(profile).height, closeTo(height * .5, 1));
-      await chooseScale(
-        'logo-scale-50',
-        () => model.preferences.logoScale == 50,
-      );
-      await chooseScale(
-        'logo-spacing-veryFar',
-        () => model.preferences.logoSpacing == HomeLogoSpacing.veryFar,
-      );
+      await press(t, LogicalKeyboardKey.arrowDown);
+      await press(t, LogicalKeyboardKey.arrowRight, io: true);
+      expect(model.preferences.logoScale, 125);
       expect(t.getRect(profile).height, closeTo(height * .5, 1));
+      final spacing = find.byKey(const ValueKey('logo-spacing-veryFar'));
+      await Scrollable.ensureVisible(t.element(spacing));
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        await t.tap(spacing);
+        await waitForIdle();
+      });
+      await t.pumpAndSettle();
+      expect(t.widget<Slider>(logo).value, 125);
       final restored = await t.runAsync(
         () async => (await ShellStorage(root).load()).preferences,
       );
       expect(restored!.uiScale, 50);
-      expect(restored.logoScale, 50);
+      expect(restored.logoScale, 125);
       expect(restored.logoSpacing, HomeLogoSpacing.veryFar);
       expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'controller moves legacy percentages to the next step in either direction',
+    (t) async {
+      await openHome(t);
+      await t.runAsync(
+        () => model.savePreferences(
+          model.preferences.copy(uiScale: 90, logoScale: 110),
+        ),
+      );
+      model.navigate(ShellScreen.settings);
+      await t.pumpAndSettle();
+      final ui = find.byKey(const ValueKey('ui-scale'));
+      final node = Focus.of(
+        t.element(
+          find
+              .ancestor(of: ui, matching: find.byType(ConsoleFocusOutline))
+              .first,
+        ),
+      );
+      node.requestFocus();
+      await t.pumpAndSettle();
+      Future<void> move(TraversalDirection direction) async {
+        await t.runAsync(() async {
+          Actions.invoke(
+            FocusManager.instance.primaryFocus!.context!,
+            ControllerDirectionIntent(direction),
+          );
+          await waitForIdle();
+        });
+        await t.pumpAndSettle();
+      }
+
+      await move(TraversalDirection.right);
+      expect(model.preferences.uiScale, 100);
+      expect(model.preferences.logoScale, 110);
+      await move(TraversalDirection.down);
+      await move(TraversalDirection.left);
+      expect(model.preferences.logoScale, 100);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    '4K scale drag previews before release and both sliders reach 400%',
+    (t) async {
+      await openHome(t, size: const Size(3840, 2160));
+      final profile = find.byKey(const ValueKey('shell-profile'));
+      final height = t.getRect(profile).height;
+      model.navigate(ShellScreen.settings);
+      await t.pumpAndSettle();
+      for (final name in ['ui-scale', 'logo-scale']) {
+        final slider = find.byKey(ValueKey(name));
+        await Scrollable.ensureVisible(t.element(slider));
+        await t.pumpAndSettle();
+        final track = t.getRect(slider);
+        final gesture = await t.startGesture(track.center);
+        await gesture.moveTo(track.centerRight - const Offset(2, 0));
+        await t.pumpAndSettle();
+        expect(t.widget<Slider>(slider).value, 400);
+        expect(
+          name == 'ui-scale'
+              ? model.preferences.uiScale
+              : model.preferences.logoScale,
+          100,
+        );
+        await t.runAsync(() async {
+          await gesture.up();
+          await waitForIdle();
+        });
+        await t.pumpAndSettle();
+        expect(slider.hitTestable(), findsOneWidget);
+        expect(t.takeException(), isNull);
+      }
+      expect(model.preferences.uiScale, 400);
+      expect(model.preferences.logoScale, 400);
+      expect(t.getRect(profile).height, closeTo(height * 4, 1));
+      await resize(t, const Size(640, 400));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await press(t, LogicalKeyboardKey.arrowUp);
+      await press(t, LogicalKeyboardKey.arrowLeft, io: true);
+      expect(model.preferences.uiScale, 375);
+      expect(model.preferences.logoScale, 400);
+      expect(find.text('Using 167% to fit this window.'), findsOneWidget);
+      await resize(t, const Size(3840, 2160));
+      await t.pumpAndSettle();
+      expect(t.getRect(profile).height, closeTo(height * 3.75, 1));
       await t.pumpWidget(const SizedBox());
     },
   );

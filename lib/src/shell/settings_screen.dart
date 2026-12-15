@@ -156,22 +156,9 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 30),
             const Eyebrow('Appearance', color: muted),
             const SizedBox(height: 12),
-            _scale(
-              'UI scale',
-              'ui-scale',
-              model.preferences.uiScale,
-              (value) =>
-                  model.savePreferences(model.preferences.copy(uiScale: value)),
-            ),
+            _ScaleSlider(model: model, ui: true),
             const SizedBox(height: 18),
-            _scale(
-              'Logo scale',
-              'logo-scale',
-              model.preferences.logoScale,
-              (value) => model.savePreferences(
-                model.preferences.copy(logoScale: value),
-              ),
-            ),
+            _ScaleSlider(model: model, ui: false),
             const SizedBox(height: 18),
             _choices(
               'Logo spacing',
@@ -403,15 +390,6 @@ class SettingsScreen extends StatelessWidget {
       ),
     ),
   );
-  Widget _scale(
-    String title,
-    String keyPrefix,
-    int selected,
-    Future<void> Function(int) save,
-  ) => _choices(title, keyPrefix, selected, {
-    for (final scale in ShellPreferences.scaleOptions) scale: '$scale%',
-  }, save);
-
   Widget _choices<T>(
     String title,
     String keyPrefix,
@@ -491,4 +469,158 @@ class SettingsScreen extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _ScaleSlider extends StatefulWidget {
+  const _ScaleSlider({required this.model, required this.ui});
+  final ShellModel model;
+  final bool ui;
+
+  @override
+  State<_ScaleSlider> createState() => _ScaleSliderState();
+}
+
+class _ScaleSliderState extends State<_ScaleSlider> {
+  static const minimum = ShellPreferences.minScale;
+  static const maximum = ShellPreferences.maxScale;
+  static const step = ShellPreferences.scaleStep;
+  final focus = FocusNode();
+  int? preview, pending;
+  bool saving = false;
+
+  int get saved => widget.ui
+      ? widget.model.preferences.uiScale
+      : widget.model.preferences.logoScale;
+  int get value => preview ?? pending ?? saved;
+
+  @override
+  void dispose() {
+    focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> commit(int next) async {
+    setState(() {
+      preview = null;
+      pending = next;
+    });
+    if (saving) return;
+    saving = true;
+    try {
+      // A held direction can advance again while storage is publishing.
+      while (mounted && pending != saved && !widget.model.busy) {
+        final prefs = widget.model.preferences;
+        await widget.model.savePreferences(
+          widget.ui
+              ? prefs.copy(uiScale: pending)
+              : prefs.copy(logoScale: pending),
+        );
+        if (!mounted || widget.model.error != null) break;
+      }
+    } finally {
+      saving = false;
+      if (mounted) {
+        setState(() => pending = null);
+        if (focus.hasFocus) revealConsoleFocus(focus);
+      }
+    }
+  }
+
+  bool move(TraversalDirection direction) {
+    if (direction == TraversalDirection.up ||
+        direction == TraversalDirection.down)
+      return false;
+    if (preview != null || widget.model.busy && !saving) return true;
+    final next = direction == TraversalDirection.left
+        ? (value - 1) ~/ step * step
+        : (value ~/ step + 1) * step;
+    if (next >= minimum && next <= maximum) commit(next);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.ui ? 'UI scale' : 'Logo scale';
+    final enabled = !widget.model.busy || saving;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final applied = (100 * ratio / View.of(context).devicePixelRatio).round();
+    return ConsoleDirections(
+      onDirection: move,
+      child: Focus(
+        focusNode: focus,
+        onFocusChange: (active) {
+          setState(() {});
+          if (active && preview == null) revealConsoleFocus(focus);
+        },
+        child: ConsoleFocusOutline(
+          focused: focus.hasFocus,
+          radius: 14,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                      Text(
+                        '$value%',
+                        style: const TextStyle(
+                          color: accent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.ui && applied < saved)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Using $applied% to fit this window.',
+                        style: const TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ),
+                  ExcludeFocus(
+                    child: Slider(
+                      key: ValueKey(widget.ui ? 'ui-scale' : 'logo-scale'),
+                      min: minimum.toDouble(),
+                      max: maximum.toDouble(),
+                      divisions: (maximum - minimum) ~/ step,
+                      value: value.toDouble(),
+                      activeColor: accent,
+                      semanticFormatterCallback: (v) => '$title ${v.round()}%',
+                      onChangeStart: (_) {
+                        preview = value;
+                        focus.requestFocus();
+                      },
+                      onChanged: !enabled
+                          ? null
+                          : (v) {
+                              if (preview == null) {
+                                commit(v.round());
+                              } else {
+                                setState(() => preview = v.round());
+                              }
+                            },
+                      onChangeEnd: (v) => commit(v.round()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

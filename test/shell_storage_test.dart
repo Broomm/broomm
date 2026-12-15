@@ -23,9 +23,24 @@ void main() {
     expect(restored.copy(reduceMotion: true).linuxUseKeyring, isTrue);
   });
 
+  test(
+    'both appearance scales reload every step and legacy percentages',
+    () async {
+      for (final value in [90, 110, for (int i = 25; i <= 400; i += 25) i]) {
+        await storage.preferences(
+          ShellPreferences(uiScale: value, logoScale: value),
+        );
+        final settings = (await ShellStorage(root).load()).preferences;
+        expect(settings.uiScale, value);
+        expect(settings.logoScale, value);
+      }
+    },
+  );
+
   test('legacy and out-of-range scale values preserve readable settings', () {
     for (final record in [
       {'showArtwork': false},
+      {'uiScale': 399, 'logoScale': 101, 'showArtwork': false},
       {
         'uiScale': 800,
         'logoScale': 20,

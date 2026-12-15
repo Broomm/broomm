@@ -1396,9 +1396,14 @@ class _ScaledShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = MediaQuery.of(context);
-    final inverse = 1 / scale;
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Keep the scale controls reachable if a TV-sized preference is
+        // restored on a smaller display or the window leaves fullscreen.
+        final available = data.padding.deflateSize(constraints.biggest);
+        final fit = math.min(available.width / 320, available.height / 240);
+        final effective = math.min(scale, math.max(1.0, fit));
+        final inverse = 1 / effective;
         final size = constraints.biggest * inverse;
         return FittedBox(
           fit: BoxFit.fill,
@@ -1407,7 +1412,7 @@ class _ScaledShell extends StatelessWidget {
             child: MediaQuery(
               data: data.copyWith(
                 size: size,
-                devicePixelRatio: data.devicePixelRatio * scale,
+                devicePixelRatio: data.devicePixelRatio * effective,
                 padding: data.padding * inverse,
                 viewPadding: data.viewPadding * inverse,
                 viewInsets: data.viewInsets * inverse,

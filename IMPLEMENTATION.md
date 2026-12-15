@@ -1,5 +1,22 @@
 # Implementation plan
 
+## Appearance scale sliders — 2026-12-15
+
+On main based on `d1a0fe7`, both [Appearance controls](README.md#home-and-save-sync-preview)
+offer 25–400% in 25 percentage point steps. Pointer drags preview before
+release. Arrows and controller directions step from the current preference,
+including legacy 90% and 110% values. UI enlargement preserves a minimum
+320 × 240 logical layout where possible. The saved preference continues
+to apply when the window grows. Logo artwork still fits around Home actions.
+
+Local macOS Flutter tests covered a simulated 3840 × 2160 viewport, both
+sliders at 400%, resizing to a small window, logo and action geometry,
+controller input and preference reload. Analysis and formatting passed.
+The full suite recorded 875 passes, one skip and one existing failure
+in the Intel RPCS3 prerequisite check because Rosetta is unavailable
+(`build/scale-all.log`). The universal macOS ZIP and extracted signature
+passed verification. Physical TV and other native hosts remain unverified.
+
 ## Desktop fullscreen launch — 2026-12-14
 
 Linux requests fullscreen before the first map in a detected Gamescope

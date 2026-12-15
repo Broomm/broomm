@@ -39,9 +39,13 @@ variants; keep the checked-in artwork and reproducible rendering recipe together
 **Broomm settings → Appearance → UI scale** changes the size of the whole
 Broomm interface, including its controls, game logos, overlays and controller keyboard.
 Persist the setting on this installation and honor platform text sizing.
-Both **UI scale** and **Logo scale** offer 50%, 75%, 90%, 100%, 110%, 125%
-and 150%. Logo scale combines with the overall UI scale and defaults to
-100%. **Logo spacing** has two closer and two farther presets around the
+Both **UI scale** and **Logo scale** use independent sliders from 25% to
+400% in 25 percentage point steps. Show the selected percentage while
+dragging and apply it on release. Controller and keyboard directions adjust
+one step at a time. Keep existing 90% and 110% values until edited.
+When a small window limits enlargement, show the applied UI scale and
+restore the requested size automatically when space permits.
+Logo scale combines with the overall UI scale and defaults to 100%. **Logo spacing** has two closer and two farther presets around the
 existing default. Persist it with the appearance preferences and fit the
 artwork and controls within the available height.
 

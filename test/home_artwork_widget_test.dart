@@ -649,6 +649,28 @@ void main() {
       final play = find.widgetWithText(ConsoleButton, 'Play');
       final options = find.widgetWithText(ConsoleButton, 'Options');
       final footer = find.byKey(const ValueKey('shell-profile'));
+      t.view.physicalSize = const Size(3840, 2160);
+      await t.binding.setSurfaceSize(const Size(3840, 2160));
+      await t.runAsync(
+        () => model.savePreferences(model.preferences.copy(logoScale: 400)),
+      );
+      await t.pumpAndSettle();
+      expect(t.getRect(logo).height, closeTo(768, 1));
+      await t.runAsync(
+        () => model.savePreferences(model.preferences.copy(uiScale: 400)),
+      );
+      await t.pumpAndSettle();
+      expect(t.getRect(logo).overlaps(t.getRect(play)), isFalse);
+      expect(t.getRect(options).right, lessThanOrEqualTo(3840));
+      expect(t.getRect(play).bottom, lessThan(t.getRect(footer).top));
+      await t.runAsync(
+        () => model.savePreferences(
+          model.preferences.copy(uiScale: 100, logoScale: 100),
+        ),
+      );
+      t.view.physicalSize = const Size(1000, 900);
+      await t.binding.setSurfaceSize(const Size(1000, 900));
+      await t.pumpAndSettle();
       for (final (index, spacing) in HomeLogoSpacing.values.indexed) {
         await t.runAsync(
           () => model.savePreferences(

@@ -61,9 +61,19 @@ enum HomeLogoSpacing {
 }
 
 class ShellPreferences {
-  static const scaleOptions = [50, 75, 90, 100, 110, 125, 150];
-  static int _readScale(Object? value) =>
-      value is int && scaleOptions.contains(value) ? value : 100;
+  static const minScale = 25, maxScale = 400, scaleStep = 25;
+
+  static int _readScale(Object? value) {
+    // Keep existing off-grid preferences until that slider is adjusted.
+    if (value is int &&
+        (value == 90 ||
+            value == 110 ||
+            value >= minScale && value <= maxScale && value % scaleStep == 0)) {
+      return value;
+    }
+    return 100;
+  }
+
   const ShellPreferences({
     this.reduceMotion = false,
     this.uiScale = 100,
