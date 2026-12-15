@@ -38,6 +38,14 @@ now checks paused menu visibility, temporary topmost state, minimization
 recovery and normal launcher restoration. Native Windows and Linux execution
 of these changes and real Wii U gameplay on all desktops remain unverified.
 
+On `f582033` the [macOS Flutter check](https://github.com/Broomm/broomm/actions/runs/49555097078/job/152579409747)
+read the changed-title warning before the host processed the simulated
+receipt. A 40 ms delay between fixture sampling and receipt delivery
+reproduced the empty warning list locally. Waiting for the host status
+passed the same experiment and 102 focused tests with unchanged assertions
+and deadlines. Linux and Windows checks passed on that revision, including
+the Windows pause fixture. Physical window focus still needs a device check.
+
 ## Desktop fullscreen launch — 2026-12-14
 
 Linux requests fullscreen before the first map in a detected Gamescope

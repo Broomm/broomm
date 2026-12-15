@@ -135,8 +135,10 @@ void main() {
     now = time;
     refreshPad();
     native.title = title;
-    final sample = native.sample;
-    await until(() => native.sample > sample);
+    // The fixture increments its sample before the asynchronous receipt
+    // reaches session control. Wait for the resulting host status instead.
+    final before = statuses.length;
+    await until(() => statuses.length > before);
   }
 
   test(
