@@ -360,6 +360,47 @@ void main() {
     }
   });
 
+  test('losing the authenticated guest cancels held Wii U touch', () async {
+    final host = RemoteScreenService(
+      root,
+      hostEnabled: true,
+      listenPort: 0,
+      monotonicMillis: () => 0,
+    );
+    await host.start();
+    addTearDown(host.close);
+    host.setGame(123, 'Cemu', null);
+    final peer = RemoteConnection(
+      await Socket.connect(InternetAddress.loopbackIPv4, host.port!),
+    );
+    addTearDown(peer.close);
+    final subscription = peer.listen((_) {});
+    addTearDown(subscription.cancel);
+    peer.add(
+      jsonEncode({
+        'type': 'hello',
+        'version': remoteProtocol,
+        'code': host.history.code,
+        'sent': 0,
+        'screenGeometry': true,
+      }),
+    );
+    final pressed = host.cemuControllers.touches.first;
+    peer.add(
+      jsonEncode({
+        'type': 'touch',
+        'sent': 1,
+        'pressed': true,
+        'x': 800,
+        'y': 440,
+      }),
+    );
+    expect((await pressed.timeout(const Duration(seconds: 2)))?.pressed, true);
+    final cancelled = host.cemuControllers.touches.first;
+    peer.socket.destroy();
+    expect(await cancelled.timeout(const Duration(seconds: 2)), isNull);
+  });
+
   test(
     'transport rejects an oversized length before allocating its payload',
     () async {

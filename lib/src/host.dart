@@ -1,7 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 class DesktopHost {
   static const channel = MethodChannel('app.broomm/prototype');
+  // A hidden launcher is normal during play. Only a known foreground owner
+  // can tell us whether the emulator actually lost focus.
+  final _focusQuery = Stopwatch();
+  Future<int?> foregroundPid() async {
+    if (_focusQuery.isRunning && _focusQuery.elapsedMilliseconds < 100)
+      return null;
+    _focusQuery
+      ..reset()
+      ..start();
+    try {
+      return await channel
+          .invokeMethod<int>('foregroundPid')
+          .timeout(const Duration(seconds: 1), onTimeout: () => null);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   Future<bool> isFullscreen() async {
     try {
       return await channel.invokeMethod<bool>('isFullscreen') ?? false;

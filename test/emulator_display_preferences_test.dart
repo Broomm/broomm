@@ -203,7 +203,7 @@ void main() {
   test(
     'desktop launch arguments follow fullscreen without conflicting modes',
     () async {
-      for (final name in ['RetroArch', 'Azahar', 'Ryubing', 'PPSSPP']) {
+      for (final name in ['RetroArch', 'Azahar', 'Ryubing', 'PPSSPP', 'Cemu']) {
         final dir = '${root.path}/$name';
         final e = PreparedEmulator(
           name,
@@ -213,6 +213,7 @@ void main() {
           null,
           'core',
           userDirectory: '$dir/launcher/portable',
+          contentId: '0005000012345678',
         )..fullscreen = true;
         await Directory('${e.user}/config').create(recursive: true);
         if (name == 'Azahar')
@@ -226,12 +227,17 @@ void main() {
         Future<List<String>> launch() =>
             adapter.prepare(e, testGames.first, 'game path', 12345);
         final full = await launch();
-        expect(full, contains('--fullscreen'), reason: name);
+        expect(
+          full,
+          contains(name == 'Cemu' ? '--fullscreen=true' : '--fullscreen'),
+          reason: name,
+        );
         expect(full, isNot(contains('--windowed')));
-        if (name == 'Azahar') {
+        if (name == 'Cemu' || name == 'Azahar') {
           e.remoteScreen = true;
           final remote = await launch();
           expect(remote, isNot(contains('--fullscreen')));
+          if (name == 'Cemu') expect(remote, contains('--fullscreen=false'));
           e.remoteScreen = false;
         }
         e.fullscreen = false;

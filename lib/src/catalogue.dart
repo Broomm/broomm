@@ -11,11 +11,25 @@ class LaunchGame {
     this.color, {
     this.target,
     this.retroCore,
+    this.wiiUController = WiiUController.gamePad,
   });
   final String id, title, platform, emulator, rom;
   final int players, color;
   final ControllerTarget? target;
   final String? retroCore;
+  final WiiUController wiiUController;
+  LaunchGame withWiiUController(WiiUController controller) => LaunchGame(
+    id,
+    title,
+    platform,
+    emulator,
+    rom,
+    players,
+    color,
+    target: target,
+    retroCore: retroCore,
+    wiiUController: controller,
+  );
   ControllerTarget get controllerTarget =>
       target ??
       switch (id) {

@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "host": "macos-x64",
+  "launchers": {
+    "cemu": {
+      "source": {
+        "url": "https://github.com/Broomm/broomm-cemu/releases/download/broomm-1.0.2/Cemu-macOS-x86_64.dmg",
+        "sha256": "d2a62e6156a8152a24ed87f95edb4baff90d9d28a516c0c72cf0557ef5ebbb41",
+        "bytes": 37275852,
+        "format": "dmg",
+        "entry": "Cemu.app",
+        "prepare": "macos-adhoc"
+      }
+    }
+  }
+}

@@ -232,6 +232,16 @@
         "entry": "Astris.app",
         "prepare": "macos-astris"
       }
+    },
+    "cemu": {
+      "source": {
+        "url": "https://github.com/Broomm/broomm-cemu/releases/download/broomm-1.0.2/Cemu-macOS-arm64.dmg",
+        "sha256": "281d20cda31b34a7fc56f4164c9f43cbeae0d8358b3491dedfda0d2ec2e4cf43",
+        "bytes": 36359925,
+        "format": "dmg",
+        "entry": "Cemu.app",
+        "prepare": "macos-adhoc"
+      }
     }
   }
 }

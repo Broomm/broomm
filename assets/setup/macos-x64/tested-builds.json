@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "builds": [
+    {
+      "id": "cemu",
+      "name": "Cemu",
+      "version": "Broomm 1.0.2",
+      "host": "macos-x64",
+      "architecture": "x64",
+      "bundle": "Cemu.app",
+      "executable": "Contents/MacOS/Cemu",
+      "sha256": "6b70c02cf9e677d96415e9389bd019a800af51a7a5d5a00300d3b308668a8faf",
+      "sdl": 0,
+      "native": {
+        "BROOMM_CEMU_PAD_TITLES": "GamePad|GamePad View|GamePad nézet|GamePad 视图|GamePad-Ansicht|GamePad-vy|Tela do GamePad|Vista del GamePad|Vue du GamePad|Вікно контроллера|Окно GamePad|عرض GamePad|게임패드 보기"
+      },
+      "source_package": {
+        "url": "https://github.com/Broomm/broomm-cemu/releases/download/broomm-1.0.2/Cemu-macOS-x86_64.dmg",
+        "sha256": "d2a62e6156a8152a24ed87f95edb4baff90d9d28a516c0c72cf0557ef5ebbb41",
+        "bytes": 37275852,
+        "format": "dmg",
+        "entry": "Cemu.app",
+        "prepare": "macos-adhoc"
+      },
+      "integrity_asset": "assets/setup/macos-x64/cemu.integrity.json",
+      "symbols_asset": "assets/setup/macos-x64/cemu.symbols",
+      "cemu_metal": true
+    }
+  ],
+  "previous_builds": [
+    {
+      "id": "cemu",
+      "name": "Cemu",
+      "version": "2.6",
+      "host": "macos-x64",
+      "architecture": "x64",
+      "bundle": "Cemu.app",
+      "executable": "Contents/MacOS/Cemu",
+      "sha256": "53503cd8ef402e0a4c9adcfdd11b5f1fe153872d8c77b14aa89ef2b1de81ed2e",
+      "sdl": 0,
+      "native": {
+        "BROOMM_CEMU_PAD_TITLES": "GamePad|GamePad View|GamePad nézet|GamePad 视图|GamePad-Ansicht|GamePad-vy|Tela do GamePad|Vista del GamePad|Vue du GamePad|Вікно контроллера|Окно GamePad|عرض GamePad|게임패드 보기"
+      },
+      "source_package": {
+        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-macos-12-x64.dmg",
+        "sha256": "698c4b298f94983e4d6c30e9687ba8ff05094dd3930837c5104cddc0b0a49e4e",
+        "bytes": 36588188,
+        "format": "dmg",
+        "entry": "Cemu.app",
+        "prepare": "macos-adhoc"
+      },
+      "integrity_asset": "assets/setup/cemu-2.6.integrity.json",
+      "symbols_asset": "assets/setup/macos-x64/cemu.symbols"
+    }
+  ]
+}

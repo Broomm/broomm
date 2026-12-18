@@ -509,7 +509,12 @@ class _BroommAppState extends State<BroommApp> {
             emulator: platform.emulator,
           );
         }
-        var resolved = await m.emulators.resolve(g, profile.id);
+        var resolved = await m.emulators.resolve(
+          g,
+          profile.id,
+          owner: session.ownerLease,
+          cancellation: cancellation,
+        );
         cancellation.check();
         if (platform.slug == 'switch')
           resolved = resolved.withInstallationIdentity(
@@ -639,6 +644,7 @@ class _BroommAppState extends State<BroommApp> {
             resolve: resolve,
             remoteSocket: remote.newInputSocket(),
             remoteScreen: remote.hasGuest,
+            cemuControllers: remote.cemuControllers,
           );
       session.finalizeProgress = (exit) async {
         try {
@@ -659,6 +665,7 @@ class _BroommAppState extends State<BroommApp> {
       lab = true;
       _activeGameModel = model;
       try {
+        if (game.emulator == 'Cemu') await remote.cemuPairing(true);
         await navigator.currentState!.push<void>(
           MaterialPageRoute(
             builder: (_) => GameSessionScreen(
@@ -676,6 +683,7 @@ class _BroommAppState extends State<BroommApp> {
         );
         if (model.error != null) m.reportProblem(model.error!);
       } finally {
+        if (game.emulator == 'Cemu') await remote.cemuPairing(false);
         model.dispose();
         _activeGameModel = null;
         lab = false;
@@ -986,7 +994,7 @@ class _BroommAppState extends State<BroommApp> {
       remote.setGame(
         session?.processId,
         session?.emulator?.name,
-        session?.macWindowTarget,
+        session?.remoteWindowTarget,
       );
     });
     if (m.isAndroid)

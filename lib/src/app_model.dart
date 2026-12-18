@@ -53,6 +53,7 @@ class PrototypeModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_lifetime;
+    _endCemuPairing();
     _clock.stop();
     session.onStatus = null;
     session.onFinalizingProgress = null;
@@ -63,16 +64,24 @@ class PrototypeModel extends ChangeNotifier {
   }
 
   int _lifetime = 0;
+  Timer? _cemuPairing;
+  bool get choosingWiiUController => _cemuPairing != null;
+  void _endCemuPairing() {
+    _cemuPairing?.cancel();
+    _cemuPairing = null;
+  }
+
   bool get paused => session.status?.paused == 1;
   bool get canPair =>
       !busy &&
-      paused &&
-      session.status?.blocked == true &&
-      session.status?.inputReady == true;
+      (choosingWiiUController ||
+          paused &&
+              session.status?.blocked == true &&
+              session.status?.inputReady == true);
   bool get canPlay => canPair && (pairing?.valid(devices) ?? false);
 
   Future<void> select(TestGame game) async {
-    if (busy || session.running) return;
+    if (busy || session.running || choosingWiiUController) return;
     final lifetime = ++_lifetime;
     busy = true;
     error = null;
@@ -80,6 +89,29 @@ class PrototypeModel extends ChangeNotifier {
     loadingGame = game;
     pairing = Pairing(game.players, target: game.controllerTarget);
     gestures.reset();
+    final sources = session.cemuControllers;
+    if (game.emulator == 'Cemu' && sources != null) {
+      // Cemu reads controller0.xml at startup. Choose the type before
+      // admitting a writer or preparing saves, using the same source IDs.
+      _initialPresentation = false;
+      busy = false;
+      _buttons.clear();
+      activeController = null;
+      screen = Screen.pairing;
+      devices = sources.devices;
+      pairing!.wiiUController = game.wiiUController;
+      _cemuPairing = Timer.periodic(const Duration(milliseconds: 32), (_) {
+        devices = sources.devices;
+        _updatePairing();
+      });
+      notifyListeners();
+      return;
+    }
+    await _launch(game, lifetime);
+  }
+
+  Future<void> _launch(TestGame game, int lifetime) async {
+    busy = true;
     _initialPresentation = true;
     _startupPauseTimedOut = false;
     screen = Screen.loading;
@@ -106,6 +138,35 @@ class PrototypeModel extends ChangeNotifier {
         if (_initialPresentation && _startupReady) unawaited(_finishLoading());
         notifyListeners();
       }
+    }
+  }
+
+  bool _gameHadFocus = false, _checkingFocus = false;
+
+  Future<void> _checkFocus(int pid) async {
+    if (_checkingFocus || busy || !session.running || pid <= 0) return;
+    final lifetime = _lifetime, request = _request;
+    _checkingFocus = true;
+    try {
+      final foreground = await host.foregroundPid();
+      if (foreground == null ||
+          foreground <= 0 ||
+          lifetime != _lifetime ||
+          request != _request ||
+          busy ||
+          screen != Screen.playing ||
+          session.status?.pid != pid)
+        return;
+      // Wait for a confirmed handoff on every start/resume. Launcher
+      // deactivation alone happens on every successful launch.
+      if (foreground == pid) {
+        _gameHadFocus = true;
+      } else if (_gameHadFocus) {
+        _gameHadFocus = false;
+        await menu();
+      }
+    } finally {
+      _checkingFocus = false;
     }
   }
 
@@ -140,6 +201,25 @@ class PrototypeModel extends ChangeNotifier {
         unawaited(_open(status.request));
       }
     }
+    if (screen == Screen.playing && !status.blocked && status.paused == 0) {
+      unawaited(_checkFocus(status.pid));
+    }
+    if (screen == Screen.menu &&
+        !busy &&
+        !canPlay &&
+        canPair &&
+        pairing?.players.isNotEmpty == true) {
+      // Cemu stops emitting active-play disconnect requests while paused.
+      // A real device removal still needs pairing before resume.
+      screen = Screen.pairing;
+      gestures.reset();
+      notice =
+          'A paired controller disconnected. Pair a controller to continue.';
+    }
+    _updatePairing();
+  }
+
+  void _updatePairing() {
     if (screen == Screen.pairing) {
       pairing?.removeDisconnected(devices);
       for (final d in devices) {
@@ -157,11 +237,12 @@ class PrototypeModel extends ChangeNotifier {
           case PairingAction.join:
             pairing!.join(id, device: devices.firstWhere((d) => d.id == id));
           case PairingAction.mode:
-            pairing!.cycleMode(id);
+            _cycleMode(id);
           case PairingAction.layout:
             pairing!.toggleLayout(id);
           case PairingAction.gyro:
-            pairing!.toggleGyro(id);
+            if (pairing!.target != ControllerTarget.wiiu)
+              pairing!.toggleGyro(id);
           case PairingAction.leave:
             pairing?.leave(id);
           case PairingAction.play:
@@ -193,6 +274,12 @@ class PrototypeModel extends ChangeNotifier {
       if (lifetime != _lifetime || !_startupReady) return;
       gestures.reset();
       screen = Screen.pairing;
+      pairing?.removeDisconnected(devices);
+      if (loadingGame?.emulator == 'Cemu' && pairing?.valid(devices) == true) {
+        busy = false;
+        await play();
+        return;
+      }
       notice = 'Press L1 + R1 to join. Test any button before you play.';
     } finally {
       if (lifetime == _lifetime) {
@@ -334,7 +421,25 @@ class PrototypeModel extends ChangeNotifier {
   }
 
   void cycleMode(int id) {
-    pairing?.cycleMode(id);
+    _cycleMode(id);
+    notifyListeners();
+  }
+
+  void _cycleMode(int id) {
+    if (choosingWiiUController &&
+        pairing!.players.any((p) => p.deviceId == id)) {
+      pairing!.wiiUController =
+          pairing!.wiiUController == WiiUController.gamePad
+          ? WiiUController.pro
+          : WiiUController.gamePad;
+    } else {
+      pairing?.cycleMode(id);
+    }
+  }
+
+  void wiiUController(WiiUController controller) {
+    if (!choosingWiiUController || busy) return;
+    pairing!.wiiUController = controller;
     notifyListeners();
   }
 
@@ -345,6 +450,14 @@ class PrototypeModel extends ChangeNotifier {
 
   Future<void> play() async {
     if (!canPlay) return;
+    if (choosingWiiUController) {
+      _endCemuPairing();
+      final game = loadingGame!.withWiiUController(pairing!.wiiUController);
+      loadingGame = game;
+      gestures.reset();
+      await _launch(game, _lifetime);
+      return;
+    }
     final lifetime = _lifetime, request = _request, origin = screen;
     final players = List<PlayerAssignment>.of(pairing!.players);
     bool current() {
@@ -407,6 +520,7 @@ class PrototypeModel extends ChangeNotifier {
           await _show(overlay: true);
         return;
       }
+      _gameHadFocus = false;
       screen = Screen.playing;
     } catch (e) {
       if (!current()) return;
@@ -428,13 +542,16 @@ class PrototypeModel extends ChangeNotifier {
   }
 
   Future<void> menu() async {
-    if (!session.running || busy) return;
+    if (!session.running || busy || screen != Screen.playing) return;
     final lifetime = _lifetime;
+    busy = true;
     try {
       await session.command(pairing?.players ?? [], active: false);
-      if (lifetime == _lifetime) await _open('menu');
+      if (lifetime != _lifetime || screen != Screen.playing) return;
+      await _open('menu');
     } catch (e) {
-      if (lifetime != _lifetime) return;
+      if (lifetime != _lifetime || screen != Screen.playing) return;
+      busy = false;
       error = 'Could not open the game menu: $e';
       screen = Screen.pairing;
       await _show(overlay: true);
@@ -458,6 +575,7 @@ class PrototypeModel extends ChangeNotifier {
     _initialPresentation = false;
     _opening = false;
     _gyroPending = false;
+    _endCemuPairing();
     session.cancelPreparation();
     busy = true;
     notice = 'Stopping the game and keeping local progress…';
@@ -554,6 +672,9 @@ class PrototypeModel extends ChangeNotifier {
     final lifetime = _lifetime;
     _opening = false;
     _initialPresentation = screen == Screen.loading;
+    if (_initialPresentation && loadingGame?.emulator == 'Cemu') {
+      _startupPauseTimedOut = true;
+    }
     busy = false;
     gestures.reset();
     if (screen != Screen.loading) screen = Screen.pairing;

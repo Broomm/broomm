@@ -9,10 +9,12 @@ import 'ps3_disc.dart';
 import 'retroarch.dart';
 import 'retroarch_saves.dart';
 import 'playstation.dart';
+import 'cemu.dart';
 
 part 'playstation_adapters.dart';
 part 'ppsspp_adapter.dart';
 part 'eden_adapter.dart';
+part 'cemu_adapter.dart';
 
 class PreparedEmulator {
   PreparedEmulator(
@@ -29,6 +31,7 @@ class PreparedEmulator {
     this.retroNativeStateNames = false,
     this.retroStateDirectory,
     this.linuxLauncher,
+    this.cemuMetal = false,
     this.armadaDualScreen = false,
   });
   final String name, root, executable;
@@ -46,6 +49,7 @@ class PreparedEmulator {
   // A reviewed AppImage may carry a bundled ELF loader. Its launcher remains
   // separately inventoried; executable/build identity refers to the emulator.
   final String? linuxLauncher;
+  final bool cemuMetal;
   final bool armadaDualScreen;
   bool get armadaGamingMode =>
       armadaDualScreen &&
@@ -136,6 +140,7 @@ abstract class EmulatorAdapter {
     'PPSSPP' => const PpssppAdapter(),
     'Eden' => const EdenAdapter(),
     'Astris' => const AstrisAdapter(),
+    'Cemu' => const CemuAdapter(),
     _ => throw UnsupportedError('Unsupported emulator: $name'),
   };
 }

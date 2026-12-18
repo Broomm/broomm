@@ -164,9 +164,9 @@ interrupted resets remain visible and can be resumed without valid setup records
 
 On desktop, before gameplay, show a controller setup screen that lets users assign connected controllers to player 1, player 2, and further supported ports. While the emulator initializes, show an explicit loading screen. Only show pairing slots and detected controllers once initialization is complete and players can actually join; a disabled or empty pairing screen must not stand in for loading. The screen must show what the chosen emulator can actually apply, identify ambiguity, and allow a controller test. Player slots reflect the selected emulator/system's real limits.
 
-The original Flutter prototype uses the six supplied test ROMs as a static library. The application also launches completed RomM downloads, with a platform-specific entry-file chooser when necessary. On desktop, **R3 + Select/Back** opens the paused **Settings overlay**. Move between **Controller pairing** and **Close game** with the D-pad or left stick, and press A to select. A single Start press dismisses the settings overlay and resumes play. **Close game** uses normal session shutdown and progress finalization. The controller pairing option reuses the pre-game pairing screen, applies changes without restarting, and automatically reopens pairing when an assigned controller disconnects. At least one connected player is required to begin or resume. Retain the local controller lab as a separate diagnostic route.
+The original Flutter prototype uses the six supplied test ROMs as a static library. The application also launches completed RomM downloads, with a platform-specific entry-file chooser when necessary. On desktop, **R3 + Select/Back** opens the paused **Settings overlay**. Once the emulator has taken focus, switching to another application pauses gameplay and opens this same menu. Preserve connected players, their order and their mappings until a real disconnect or an explicit pairing change. Focus **Resume** first. Move between **Resume**, **Controller pairing** and **Close game** with the D-pad or left stick, and press A to select. Resume returns directly to gameplay with the assigned controllers. A single Start press dismisses the settings overlay and resumes play. **Close game** uses normal session shutdown and progress finalization. The controller pairing option reuses the pre-game pairing screen, applies changes without restarting, and automatically reopens pairing when an assigned controller disconnects. At least one connected player is required to begin or resume. Retain the local controller lab as a separate diagnostic route.
 
-The pairing screen uses large live diagrams of the target platform's controller, illuminating the controls to which the joined source is mapped. L1 + R1 joins; after joining it cycles controller types on systems with multiple types (currently Wii). L3 + R1 swaps both A/B and X/Y together, independently of controller type. L3 + R2 toggles gyro for the joined player, including during gameplay, without disabling accelerometer input. Upright Remote and Remote + Nunchuk use relative right-stick pointing when gyro pointing is disabled or the source lacks the necessary sensors. Broomm guesses the initial orientation from the source controller family. Holding Select removes a controller; holding Start applies/starts or resumes. Short button presses, including Start/Select, remain available for testing. Initially show only Player 1; each join adds its tester and the next join card, bounded by the platform's player limit. Wii supports upright Remote, Classic, Remote + Nunchuk and horizontal Remote with one large active tester, all four illustrated choices along the bottom, and live configuration changes. Supported source controllers also provide accelerometer/gyro input to motion-capable targets, scoped by what the emulator runtime actually exposes. Motion follows player assignment independently of face orientation and becomes neutral during pairing, disconnection or failed readings.
+The pairing screen uses large live diagrams of the target platform's controller, illuminating the controls to which the joined source is mapped. L1 + R1 joins; after joining it cycles controller types on systems with multiple types (Wii and prelaunch Wii U). L3 + R1 swaps both A/B and X/Y together, independently of controller type. L3 + R2 toggles gyro for the joined player, including during gameplay, without disabling accelerometer input. Upright Remote and Remote + Nunchuk use relative right-stick pointing when gyro pointing is disabled or the source lacks the necessary sensors. Broomm guesses the initial orientation from the source controller family. Holding Select removes a controller; holding Start applies/starts or resumes. Short button presses, including Start/Select, remain available for testing. Initially show only Player 1; each join adds its tester and the next join card, bounded by the platform's player limit. Wii supports upright Remote, Classic, Remote + Nunchuk and horizontal Remote with one large active tester, all four illustrated choices along the bottom, and live configuration changes. Supported source controllers also provide accelerometer/gyro input to motion-capable targets, scoped by what the emulator runtime actually exposes. Motion follows player assignment independently of face orientation and becomes neutral during pairing, disconnection or failed readings.
 
 The pairing UI must stay responsive during emulator output and live controller updates. Fit the player cards, live diagrams, and actions to the available screen space without scrolling the pairing screen. Hide motion bars when gyro is inactive, including disabled, unavailable or unreadable gyro and target types that do not use it. Accelerometer routing remains independent of that display rule.
 
@@ -201,11 +201,13 @@ This staging retains the full Windows/macOS/Linux/Android product targets.
 Remote screen is part of the existing Broomm application. Home places a labeled
 **Remote screen** shortcut immediately after **Emulator Settings**. The screen
 offers **Use this device as a host** and **Use this device as a remote screen**.
-The first host milestone supports macOS with melonDS and Azahar. Linux and
-Windows hosting follow later. Android hosting is deferred. The connection
+The first host milestone supports macOS with melonDS and Azahar. The next
+milestone adds Cemu/Wii U on macOS, Linux x64 and Windows x64, plus best-effort
+Linux X11/XWayland hosting for melonDS and Azahar. Windows starts with Cemu;
+other Windows managed emulator runtimes remain later work. Android hosting is deferred. The connection
 protocol and remote screen UI are shared across Android, macOS, Linux and Windows.
 
-The macOS host server starts when Broomm opens and remains available through
+The desktop host server starts when Broomm opens and remains available through
 server/profile selection, Home and gameplay. **Use this device as a host**
 displays its local addresses, listening port, connection code and instructions.
 The remote screen role offers discovered LAN hosts, manual address and code
@@ -243,6 +245,32 @@ Keep video queues bounded and show the newest available frames on a slow client.
 Only report active video after a frame arrives. Capture/decoding failures must
 be visible while retaining the controller connection. Reassert the primary
 window when play resumes or emulator activation raises its secondary.
+Wii U uses Cemu's native DSU protocol for one controller. Before game launch,
+offer illustrated GamePad and Wii U Pro Controller choices with a live tester.
+Start with GamePad selected. Forward buttons, sticks and triggers for both
+and single touch for GamePad only. Preserve the controller type when changing
+the physical source during play. Avoid OS virtual controllers. Start with
+WUA archives and decrypted code/*.rpx games. Resolve the native base-title ID
+before selecting any save. Keep account 80000001 and title-common ordinary
+saves in a stable profile-private MLC across emulator upgrades, excluding other
+accounts, titles and console identity files. No save-state support is implied.
+On macOS, offer native Apple Silicon and Intel builds of Broomm Cemu.
+Default to Metal when no graphics API has been saved on those builds.
+Keep Vulkan as the default for previous Cemu 2.6 installations.
+Default Cemu TV audio to Cubeb and the macOS default output device. Keep
+explicit renderer choices, selected devices, disabled Cubeb output and
+volume preferences. When a selected Cubeb TV or GamePad output is unavailable
+at game launch, use the Mac’s default output for that session and retain the
+preference for the next launch. Keep Metal caches inside the private Cemu profile and
+support CoreAudio output without changing system audio settings. Leave
+other hosts unchanged.
+Cemu's GamePad image is 16:9 / 854×480 for touch, distinct from DS/3DS's 4:3.
+Keep the pause and pairing controls visible above suspended gameplay. Report
+delayed initialization with a safe cancellation option. A missing renderer
+caption alone must never close a game. Restore both windows’ positions, sizes
+and remote-only preferences after confirmed exit. Linux native Wayland
+capture and Cemu on Linux ARM64 remain unavailable in this milestone.
+
 Azahar touch and forwarded audio remain later capabilities. See the [walkthrough](README.md#remote-screen-preview) and
 [design and verification](docs/remote-screen.md).
 

@@ -28,10 +28,33 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   credentials_channel_ = RegisterCredentialStore(flutter_controller_->engine()->messenger());
+  remote_screen_ = broomm_remote::RegisterRemoteScreen(flutter_controller_->engine()->messenger());
   host_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.broomm/prototype",
       &flutter::StandardMethodCodec::GetInstance());
   host_channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "show" || call.method_name() == "hide") {
+      const auto* args = std::get_if<broomm_remote::Map>(call.arguments());
+      const auto* value = args ? broomm_remote::field(*args, "overlay") : nullptr;
+      const auto* overlay = value ? std::get_if<bool>(value) : nullptr;
+      const bool paused = remote_screen_ && remote_screen_->paused_pid != 0;
+      if (!broomm_remote::present_launcher(GetHandle(), call.method_name() == "show",
+                                           paused && overlay && *overlay)) {
+        result->Error("window", "Windows could not change Broomm's visibility.");
+        return;
+      }
+      result->Success();
+      return;
+    }
+    if (call.method_name() == "foregroundPid") {
+      DWORD pid = 0;
+      HWND foreground = GetForegroundWindow();
+      if (foreground && GetWindowThreadProcessId(foreground, &pid) && pid)
+        result->Success(flutter::EncodableValue(static_cast<int64_t>(pid)));
+      else
+        result->Success();
+      return;
+    }
     if (call.method_name() != "isFullscreen") {
       result->NotImplemented();
       return;
@@ -63,6 +86,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   host_channel_ = nullptr;
+  remote_screen_ = nullptr;
   credentials_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

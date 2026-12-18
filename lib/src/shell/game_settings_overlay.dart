@@ -34,6 +34,7 @@ class GameSettingsOverlay extends StatefulWidget {
 }
 
 class _GameSettingsOverlayState extends State<GameSettingsOverlay> {
+  final resume = FocusNode(debugLabel: 'Resume');
   final pairing = FocusNode(debugLabel: 'Controller pairing');
   final close = FocusNode(debugLabel: 'Close game');
   PrototypeModel get m => widget.model;
@@ -42,19 +43,19 @@ class _GameSettingsOverlayState extends State<GameSettingsOverlay> {
   @override
   void initState() {
     super.initState();
-    if (widget.enabled) focusPairing();
+    if (widget.enabled) focusInitial();
   }
 
   @override
   void didUpdateWidget(GameSettingsOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.enabled && !oldWidget.enabled) focusPairing();
+    if (widget.enabled && !oldWidget.enabled) focusInitial();
   }
 
-  void focusPairing() {
+  void focusInitial() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ready && ModalRoute.isCurrentOf(context) != false)
-        requestConsoleFocus(pairing);
+        requestConsoleFocus(m.canPlay ? resume : pairing);
     });
   }
 
@@ -62,11 +63,15 @@ class _GameSettingsOverlayState extends State<GameSettingsOverlay> {
     if (!ready) return;
     switch (input) {
       case 'up':
-        requestConsoleFocus(pairing);
+        requestConsoleFocus(close.hasFocus || !m.canPlay ? pairing : resume);
       case 'down':
-        requestConsoleFocus(close);
+        requestConsoleFocus(resume.hasFocus ? pairing : close);
       case 'accept':
-        final target = close.hasFocus ? close : pairing;
+        final target = close.hasFocus
+            ? close
+            : pairing.hasFocus
+            ? pairing
+            : resume;
         if (target.context case final context?)
           Actions.maybeInvoke(context, const ControllerActivateIntent());
       case 'home': // The launcher maps the physical Start/Menu button to Home.
@@ -76,6 +81,7 @@ class _GameSettingsOverlayState extends State<GameSettingsOverlay> {
 
   @override
   void dispose() {
+    resume.dispose();
     pairing.dispose();
     close.dispose();
     super.dispose();
@@ -107,6 +113,15 @@ class _GameSettingsOverlayState extends State<GameSettingsOverlay> {
               style: const TextStyle(color: muted),
             ),
             const SizedBox(height: 24),
+            ConsoleButton(
+              focusNode: resume,
+              onPressed: widget.enabled && m.canPlay ? m.play : null,
+              child: const ActionLabel(
+                'Resume',
+                icon: Icons.play_arrow_rounded,
+              ),
+            ),
+            const SizedBox(height: 10),
             ConsoleButton(
               focusNode: pairing,
               onPressed: widget.enabled ? m.showPairing : null,
