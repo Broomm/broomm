@@ -131,6 +131,59 @@ void main() {
     ], active: true);
   }
 
+  for (final mode in WiiUController.values) {
+    test(
+      '${mode.label} forwards buttons and only GamePad carries touch',
+      () async {
+        await control.close();
+        control = CemuSessionControl(
+          sources,
+          native.title,
+          controller: mode,
+          changed: statuses.add,
+          problem: problems.add,
+        );
+        await control.prepare();
+        await control.attach(native);
+        await play();
+        final connected = Completer<void>();
+        final report = Completer<Uint8List>();
+        reader.listen((event) {
+          if (event != RawSocketEvent.read) return;
+          for (
+            var packet = reader.receive();
+            packet != null;
+            packet = reader.receive()
+          ) {
+            final bytes = packet.data;
+            if (bytes.length == 100 &&
+                bytes[31] == 1 &&
+                !connected.isCompleted) {
+              connected.complete();
+            }
+            if (bytes.length == 100 &&
+                bytes[37] & 0x40 != 0 &&
+                !report.isCompleted) {
+              report.complete(bytes);
+            }
+          }
+        });
+        // Touch is cancelled while the DSU source is still gated.
+        await connected.future.timeout(const Duration(seconds: 2));
+        sources.touch(const RemoteTouch(true, 200, 100));
+        sources.update(
+          remote: false,
+          device: 'local',
+          pad: RemotePad(1, RemotePad.neutral.axes),
+          connected: true,
+        );
+        final data = await report.future.timeout(const Duration(seconds: 2));
+        expect(data[56], mode == WiiUController.gamePad ? 1 : 0);
+        expect(problems, isEmpty);
+      },
+    );
+  }
+
   Future<void> observe(int time, String title) async {
     now = time;
     refreshPad();

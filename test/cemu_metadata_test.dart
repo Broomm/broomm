@@ -5,6 +5,116 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
 
 void main() {
+  XmlElement macAudio(String source) {
+    final updated = patchCemuSettings(source, {}, macOSDefaults: true);
+    return cemuXml(updated, 'content').rootElement.findElements('Audio').single;
+  }
+
+  test(
+    'macOS enables Cubeb TV output on new and previously silent profiles',
+    () {
+      for (final source in [
+        '',
+        '<content><Graphic><api>1</api></Graphic></content>',
+        '<content><Audio><api>0</api><TVDevice/></Audio></content>',
+      ]) {
+        final audio = macAudio(source);
+        expect(audio.findElements('api').single.innerText, '3');
+        expect(audio.findElements('TVDevice').single.innerText, 'default');
+      }
+      final other = patchCemuSettings('', {});
+      expect(cemuXml(other, 'content').rootElement.getElement('Audio'), isNull);
+    },
+  );
+
+  test(
+    'macOS keeps custom and disabled Cubeb outputs and independent volumes',
+    () {
+      for (final device in ['Headphones', '']) {
+        final audio = macAudio(
+          '<content><Audio><api>3</api><TVDevice>$device</TVDevice>'
+          '<TVVolume>0</TVVolume><PadVolume>45</PadVolume></Audio></content>',
+        );
+        expect(audio.getElement('TVDevice')!.innerText, device);
+        expect(audio.getElement('TVVolume')!.innerText, '0');
+        expect(audio.getElement('PadVolume')!.innerText, '45');
+      }
+    },
+  );
+
+  test('macOS fills a missing backend without replacing a device', () {
+    final audio = macAudio(
+      '<content><Audio><TVDevice>USB</TVDevice></Audio></content>',
+    );
+    expect(audio.getElement('api')!.innerText, '3');
+    expect(audio.getElement('TVDevice')!.innerText, 'USB');
+    expect(
+      () => macAudio(
+        '<content><Audio><TVDevice/><TVDevice>USB</TVDevice></Audio></content>',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test(
+    'Vulkan fills only an unset Cemu renderer, including older profiles',
+    () {
+      for (final source in [
+        '',
+        '<content><Graphic><VSync>2</VSync></Graphic></content>',
+      ]) {
+        final updated = patchCemuSettings(source, {}, macOSDefaults: true);
+        final graphic = cemuXml(
+          updated,
+          'content',
+        ).rootElement.findElements('Graphic').single;
+        expect(graphic.findElements('api').single.innerText, '1');
+        if (source.isNotEmpty)
+          expect(graphic.getElement('VSync')!.innerText, '2');
+        expect(patchCemuSettings(updated, {}, macOSDefaults: true), updated);
+      }
+    },
+  );
+
+  test('Metal builds default to Metal and preserve saved graphics choices', () {
+    for (final api in [null, '0', '1', '2']) {
+      final source =
+          '<content><Graphic><VSync>1</VSync>'
+          '${api == null ? "" : "<api>$api</api>"}</Graphic></content>';
+      final updated = patchCemuSettings(
+        source,
+        {},
+        macOSDefaults: true,
+        metal: true,
+      );
+      final graphic = cemuXml(
+        updated,
+        'content',
+      ).rootElement.getElement('Graphic')!;
+      expect(graphic.findElements('api').single.innerText, api ?? '2');
+      expect(graphic.getElement('VSync')!.innerText, '1');
+    }
+  });
+
+  test('Cemu keeps explicit OpenGL and leaves other hosts unset', () {
+    const source = '<content><Graphic><api>0</api></Graphic></content>';
+    final text = patchCemuSettings(source, {}, macOSDefaults: true);
+    expect(
+      cemuXml(
+        text,
+        'content',
+      ).rootElement.getElement('Graphic')!.findElements('api').single.innerText,
+      '0',
+    );
+    expect(
+      cemuXml(
+        patchCemuSettings('', {}),
+        'content',
+      ).rootElement.getElement('Graphic'),
+      isNull,
+    );
+  });
+
   test(
     'Cemu settings preserve unrelated nested preferences and escape paths',
     () {

@@ -20,6 +20,7 @@ extension _CemuSession on GameSession {
     final control = _cemu = CemuSessionControl(
       sources,
       title,
+      controller: selected.wiiUController,
       changed: (next) {
         if (_process == null || next.pid != _process!.pid) return;
         status = next;
@@ -28,7 +29,18 @@ extension _CemuSession on GameSession {
       problem: (message) => onControlLost?.call(message),
     );
     await control.prepare();
-    await RemoteLayout.prepare(e);
+    final fallback = await CemuRemoteLayout.prepare(
+      e,
+      outputAvailable: Platform.isMacOS
+          ? (uid) => CemuProcess.channel
+                .invokeMethod<bool>('cemuOutputAvailable', uid)
+                .timeout(const Duration(seconds: 3), onTimeout: () => null)
+          : null,
+    );
+    if (fallback)
+      log!.write(
+        'Selected Cemu audio output unavailable. Using the system default for this session.',
+      );
     final arguments = await const CemuAdapter().prepare(
       e,
       selected,

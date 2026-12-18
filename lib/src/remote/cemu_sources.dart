@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../pairing.dart';
 import 'protocol.dart';
 
 class CemuControllerSample {
@@ -34,6 +35,23 @@ class CemuControllerSources {
   Stream<RemoteTouch?> get touches => _touches.stream;
   Iterable<CemuControllerSample> get current =>
       _current.values.map((e) => e.$2);
+
+  List<ControllerDevice> get devices => [
+    for (final sample in current)
+      if (milliseconds - sample.at <= 350)
+        ControllerDevice(
+          sample.id,
+          sample.remote ? 'Remote controller' : 'Local controller',
+          sample.pad.buttons,
+          sample.pad.axes[0],
+          sample.pad.axes[1],
+          rx: sample.pad.axes[2],
+          ry: sample.pad.axes[3],
+          lt: sample.pad.axes[4],
+          rt: sample.pad.axes[5],
+          sensors: 0,
+        ),
+  ];
 
   void update({
     required bool remote,

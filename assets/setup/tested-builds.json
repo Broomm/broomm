@@ -400,24 +400,25 @@
     {
       "id": "cemu",
       "name": "Cemu",
-      "version": "2.6",
+      "version": "Broomm 1.0.2",
       "host": "macos-arm64",
-      "architecture": "x64",
+      "architecture": "arm64",
       "bundle": "Cemu.app",
       "executable": "Contents/MacOS/Cemu",
-      "sha256": "53503cd8ef402e0a4c9adcfdd11b5f1fe153872d8c77b14aa89ef2b1de81ed2e",
+      "sha256": "da72febe10ff604cf959ca241862dd073d82038205aaae78f38b939fb6ce15d3",
       "sdl": 0,
       "native": {
         "BROOMM_CEMU_PAD_TITLES": "GamePad|GamePad View|GamePad nézet|GamePad 视图|GamePad-Ansicht|GamePad-vy|Tela do GamePad|Vista del GamePad|Vue du GamePad|Вікно контроллера|Окно GamePad|عرض GamePad|게임패드 보기"
       },
       "source_package": {
-        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-macos-12-x64.dmg",
-        "sha256": "698c4b298f94983e4d6c30e9687ba8ff05094dd3930837c5104cddc0b0a49e4e",
-        "bytes": 36588188,
+        "url": "https://github.com/Broomm/broomm-cemu/releases/download/broomm-1.0.2/Cemu-macOS-arm64.dmg",
+        "sha256": "281d20cda31b34a7fc56f4164c9f43cbeae0d8358b3491dedfda0d2ec2e4cf43",
+        "bytes": 36359925,
         "format": "dmg",
         "entry": "Cemu.app",
         "prepare": "macos-adhoc"
-      }
+      },
+      "cemu_metal": true
     }
   ],
   "previous_builds": [
@@ -578,6 +579,29 @@
         "format": "tar.gz",
         "entry": "RetroArch.app"
       }
+    },
+    {
+      "id": "cemu",
+      "name": "Cemu",
+      "version": "2.6",
+      "host": "macos-arm64",
+      "architecture": "x64",
+      "bundle": "Cemu.app",
+      "executable": "Contents/MacOS/Cemu",
+      "sha256": "53503cd8ef402e0a4c9adcfdd11b5f1fe153872d8c77b14aa89ef2b1de81ed2e",
+      "sdl": 0,
+      "native": {
+        "BROOMM_CEMU_PAD_TITLES": "GamePad|GamePad View|GamePad nézet|GamePad 视图|GamePad-Ansicht|GamePad-vy|Tela do GamePad|Vista del GamePad|Vue du GamePad|Вікно контроллера|Окно GamePad|عرض GamePad|게임패드 보기"
+      },
+      "source_package": {
+        "url": "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-macos-12-x64.dmg",
+        "sha256": "698c4b298f94983e4d6c30e9687ba8ff05094dd3930837c5104cddc0b0a49e4e",
+        "bytes": 36588188,
+        "format": "dmg",
+        "entry": "Cemu.app",
+        "prepare": "macos-adhoc"
+      },
+      "integrity_asset": "assets/setup/cemu-2.6.integrity.json"
     }
   ]
 }

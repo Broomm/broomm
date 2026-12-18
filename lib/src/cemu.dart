@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:xml/xml.dart';
 import 'package:xml/xml_events.dart';
 
+import 'pairing.dart';
+
 /// Cemu's bounded UTF-8 XML files. There is no DTD/entity network resolution.
 XmlDocument cemuXml(String text, String root) {
   if (text.length > 1024 * 1024 ||
@@ -120,7 +122,12 @@ String? cemuCatalogueCandidate(String text, String canonicalRom) {
 }
 
 /// Edits only concrete owned keys and keeps unrelated element values/comments.
-String patchCemuSettings(String source, Map<String, Object> values) {
+String patchCemuSettings(
+  String source,
+  Map<String, Object> values, {
+  bool macOSDefaults = false,
+  bool metal = false,
+}) {
   final document = cemuXml(
     source.trim().isEmpty ? '<content/>' : source,
     'content',
@@ -151,11 +158,48 @@ String patchCemuSettings(String source, Map<String, Object> values) {
   }
 
   patch(document.rootElement, values);
+  if (macOSDefaults) {
+    String? setting(String section, String key) {
+      final groups = document.rootElement.findElements(section).toList();
+      if (groups.isEmpty) return null;
+      if (groups.length == 1) {
+        final nodes = groups.single.findElements(key).toList();
+        if (nodes.isEmpty) return null;
+        if (nodes.length == 1 && nodes.single.childElements.isEmpty) {
+          return nodes.single.innerText.trim();
+        }
+      }
+      throw FormatException(
+        'Ambiguous Cemu $section settings. Existing settings were kept.',
+      );
+    }
+
+    // Cemu 2.6 loads missing Graphic/api as OpenGL (0), even on macOS.
+    if (setting('Graphic', 'api') == null) {
+      patch(document.rootElement, {
+        'Graphic': <String, Object>{'api': metal ? 2 : 1},
+      });
+    }
+    // With Audio absent, 2.6 writes Windows DirectSound (0) and an empty
+    // TVDevice on exit. An empty device under Cubeb (3) means disabled.
+    final api = setting('Audio', 'api');
+    final device = setting('Audio', 'TVDevice');
+    final audio = <String, Object>{
+      if (api == null || api == '0') 'api': 3,
+      if (device == null || (api == '0' && device.isEmpty))
+        'TVDevice': 'default',
+    };
+    if (audio.isNotEmpty) patch(document.rootElement, {'Audio': audio});
+  }
   return '${document.toXmlString(pretty: true)}\n';
 }
 
-String cemuControllerProfile(int port) {
+String cemuControllerProfile(
+  int port, {
+  WiiUController controller = WiiUController.gamePad,
+}) {
   if (port < 1 || port > 65535) throw ArgumentError.value(port, 'port');
+  final pro = controller == WiiUController.pro;
   // Cemu VPAD mapping IDs -> Cemu's DSU raw-state button/axis IDs (v2.6).
   // DSU face bits are DS4 positions; Nintendo A/B and X/Y are swapped here.
   const mapping = <int, int>{
@@ -188,13 +232,16 @@ String cemuControllerProfile(int port) {
   builder.element(
     'emulated_controller',
     nest: () {
-      builder.element('type', nest: 'Wii U GamePad');
+      builder.element(
+        'type',
+        nest: pro ? 'Wii U Pro Controller' : 'Wii U GamePad',
+      );
       builder.element(
         'controller',
         nest: () {
           builder.element('api', nest: 'DSUController');
           builder.element('uuid', nest: '0');
-          builder.element('display_name', nest: 'Broomm GamePad');
+          builder.element('display_name', nest: 'Broomm ${controller.label}');
           builder.element('ip', nest: '127.0.0.1');
           builder.element('port', nest: port);
           builder.element('motion', nest: false);
@@ -212,7 +259,12 @@ String cemuControllerProfile(int port) {
                 builder.element(
                   'entry',
                   nest: () {
-                    builder.element('mapping', nest: entry.key);
+                    // Cemu 2.6 ProController inserts Home after Minus.
+                    // Leave Home unbound, shifting the D-pad and both sticks.
+                    builder.element(
+                      'mapping',
+                      nest: pro && entry.key >= 11 ? entry.key + 1 : entry.key,
+                    );
                     builder.element('button', nest: entry.value);
                   },
                 );

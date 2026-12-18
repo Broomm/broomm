@@ -16,14 +16,19 @@ class CemuAdapter extends EmulatorAdapter {
     final source = await file.exists() ? await readCemuXml(file) : '';
     await atomicText(
       file.path,
-      patchCemuSettings(source, {
-        'mlc_path': '${e.root}/user/mlc01',
-        'check_update': false,
-        'use_discord_presence': false,
-        'macos_disclaimer': true,
-        'gp_download': true,
-        'vk_warning': true,
-      }),
+      patchCemuSettings(
+        source,
+        {
+          'mlc_path': '${e.root}/user/mlc01',
+          'check_update': false,
+          'use_discord_presence': false,
+          'macos_disclaimer': true,
+          'gp_download': true,
+          'vk_warning': true,
+        },
+        macOSDefaults: Platform.isMacOS,
+        metal: e.cemuMetal,
+      ),
     );
   }
 
@@ -49,7 +54,7 @@ class CemuAdapter extends EmulatorAdapter {
     await Directory('${e.user}/controllerProfiles').create(recursive: true);
     await atomicText(
       '${e.user}/controllerProfiles/controller0.xml',
-      cemuControllerProfile(commandPort),
+      cemuControllerProfile(commandPort, controller: game.wiiUController),
     );
     return [
       '--game',

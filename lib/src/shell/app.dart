@@ -665,6 +665,7 @@ class _BroommAppState extends State<BroommApp> {
       lab = true;
       _activeGameModel = model;
       try {
+        if (game.emulator == 'Cemu') await remote.cemuPairing(true);
         await navigator.currentState!.push<void>(
           MaterialPageRoute(
             builder: (_) => GameSessionScreen(
@@ -682,6 +683,7 @@ class _BroommAppState extends State<BroommApp> {
         );
         if (model.error != null) m.reportProblem(model.error!);
       } finally {
+        if (game.emulator == 'Cemu') await remote.cemuPairing(false);
         model.dispose();
         _activeGameModel = null;
         lab = false;

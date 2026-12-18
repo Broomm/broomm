@@ -1,8 +1,8 @@
 # Initial emulator scope and setup files
 
 The [Cemu/desktop Remote screen milestone](cemu-and-desktop-remote.md) adds
-Cemu 2.6 setup, private launch, native title/save boundaries and GamePad
-forwarding on macOS Intel/Rosetta, Linux x64 and Windows x64. Native execution
+Cemu setup, private launch, native title/save boundaries and GamePad or Pro Controller
+forwarding with Broomm Cemu on macOS ARM64 and Intel and upstream 2.6 on Linux x64 and Windows x64. Native execution
 and owner acceptance are tracked separately there. Linux ARM64 has no reviewed
 Cemu runtime. Windows starts with this Cemu runtime only.
 

@@ -42,7 +42,6 @@ class RemoteLayout {
       {'melonDS', 'Azahar'}.contains(e.name);
 
   static Future<void> prepare(PreparedEmulator e) async {
-    if (e.name == 'Cemu') return CemuRemoteLayout.prepare(e);
     if (!supports(e)) return;
     await restore(e);
     if (!e.remoteScreen) return;

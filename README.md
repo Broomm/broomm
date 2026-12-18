@@ -2,7 +2,7 @@
 
 ## Remote screen preview
 
-Remote screen is built into Broomm. This branch adds Cemu 2.6/Wii U to macOS,
+Remote screen is built into Broomm. This branch adds Cemu/Wii U to macOS,
 Linux x64 and Windows x64. Linux also has best-effort melonDS/Azahar hosting.
 See the [Cemu setup and verification guide](docs/cemu-and-desktop-remote.md) for
 prerequisites and the distinction between implemented and verified behavior.
@@ -109,16 +109,65 @@ and requires the owner's explicit approval. The local Galaxy preview retains
 its private key under `.tool-cache/galaxy-preview-signing/`; preserve that
 ignored directory for later updates and keep its contents private.
 
+### Check desktop pause and resume
+
+Launch a game, join a controller and hold Start. Once the game has focus,
+switch to another app with Command+Tab on macOS or Alt+Tab on Windows
+or X11. Return to Broomm if necessary. The pause menu should show
+**Resume** first. Select it and verify that your existing controls still
+work without joining again. Repeat with **R3 + Select/Back** and try
+**Controller pairing** to change a mapping. Disconnect an assigned pad
+to check that pairing still opens for a real disconnect. On Linux this
+focus check needs an X11 window manager that reports the foreground
+application. Native Wayland does not expose that information here.
+
 ### Wii U desktop checks
 
 Use the [Cemu prerequisites and setup](docs/cemu-and-desktop-remote.md).
+On macOS, open **Emulator Settings → Wii U → Cemu** and choose **Verify setup**
+(or **Set up** on a fresh install). Confirm the **Broomm 1.0.2** download.
+This installs [the matching native build](https://github.com/Broomm/broomm-cemu/releases/tag/broomm-1.0.2)
+in Broomm storage. Apple Silicon no longer needs Rosetta for this version of Cemu.
+Your profile keeps its saves and any saved graphics selection. New profiles
+default to Metal. If you used Vulkan before, choose **Open emulator → Options →
+General settings → Graphics → Graphics API → Metal**, then close Cemu normally.
+Launch from Home and check the affected scene. Quit through the pause overlay
+and reopen the game. To switch back, select Vulkan in the same menu.
+
+Select **Play** and press **L1 + R1** to join before Cemu starts. Press
+both again to switch between **GamePad** (default) and **Pro Controller**,
+or select either illustration. Check the live diagram, use **L3 + R1** to
+swap face buttons if needed, then hold **Start** and release. Broomm launches
+Cemu with one controller. Use GamePad for touch or games that require it.
+To change type, close the game and launch it again. Reconnecting a controller
+during play keeps the current type.
+
+For audio, close the game normally and relaunch it with the updated build.
+On macOS, Cemu should play TV audio through the Mac’s default output.
+Check **Options → General settings → Audio** for **Cubeb** and TV
+**Default Device**. To check fallback on macOS, select connected headphones
+for TV output, close Cemu, then disconnect the headphones and launch a
+game. Expect sound on the Mac’s current default output. Quit the game,
+reconnect the headphones and launch again. Expect sound on the headphones.
+Broomm checks at game launch and preserves disabled outputs and volume
+settings. It never changes the system output or volume.
+
+On macOS, quit the previous build and open the extracted `broomm.app`.
+Launch the same Wii U game twice, closing it normally between launches.
+Listen for TV audio on the selected output. The first launch may compile
+shaders. Later launches can reuse Metal data under
+`~/Library/Application Support/Broomm/profiles/<profile>/emulators/cemu/cache/`.
+No Cemu reinstall is required. Reset emulator settings clears this cache
+and preferences, so avoid resetting when comparing startup times.
+
 Before connecting, use **Open emulator** to place the main and GamePad
 windows at recognizable sizes and positions, then close Cemu normally.
 
-1. Connect a remote screen and launch the game. If startup takes 90 seconds
-   after Cemu opens, check the message for the missing game or GamePad
-   connection. Wait for slow initialization or choose **Cancel launch**.
-2. Join a local controller. Hold a touch on the remote device and disconnect
+1. Connect a remote screen. Select Play, join a local controller and start
+   with GamePad selected. If startup takes 90 seconds after Cemu opens,
+   check the message for the missing game or controller connection.
+   Wait for slow initialization or choose **Cancel launch**.
+2. Hold a touch on the remote device and disconnect
    it. The touch should release while the local controller keeps working.
 3. Press **R3 + Select/Back**. The menu should appear over the paused game.
    Resume, then repeat in fullscreen without a remote device. On Windows the
@@ -921,7 +970,7 @@ Preparation is explicit and local. It clones the five already prepared emulator 
 1. Choose a ROM using D-pad up/down or keyboard up/down and A/Enter, or click a game. The list stops at its ends and scrolls the selected game into view. All six provided games are listed, including Wii Brawl. An explicit **Loading <emulator>…** screen stays visible until the game, controller discovery and native pause are ready. No player slots or device chips appear during loading. **Cancel launch** (or Esc) requests normal shutdown after the process starts; Azahar finishes startup before safely closing.
 2. Connect controllers over USB or pair them with macOS Bluetooth first. Press **L1 + R1** (Xbox LB + RB / Nintendo L + R) to join, or click its detected-controller chip. Initially only a centered Player 1 card appears. Each join reveals that player's live tester and one next join card, up to the fixture's limit: 3DS one, SNES two, others four.
 3. Press buttons and move sticks/triggers to illuminate the **target console's controller**, including PS3 symbols, the GameCube layout, SNES, 3DS and Switch Pro. Broomm guesses face orientation from SDL controller family, with a name fallback. Press **L3 + R1** to swap **both A/B and X/Y**, independently of controller type. Release both chord buttons between changes. **L3 + R2** toggles that player's gyro in pairing or during gameplay; accelerometer input stays enabled. The gyro icon shows the selected state. Short Start/Select presses and the D-pad only test input: **hold Select/Back for one second** to remove that controller, or **hold Start for one second** to apply and play, then release all controller buttons. The progress bars show the holds. Mouse controls still allow reordering, changing layout and removal. Keyboard arrows/Tab select a visible control and **Enter activates that control**; select **Apply & play** to start and **Cancel game** to stop.
-4. While playing, press **R3 + Select/Back** together on a paired controller. Input is blocked and the **Settings overlay** opens over the paused emulator. Use the D-pad or left stick to move between **Controller pairing** and **Close game**, then press A to select. Press Start once or Esc to resume directly from the settings overlay. **Close game** runs normal game shutdown and progress sync. Inside controller pairing, hold Start to apply and play. The same pairing screen applies changes without restarting. For Wii, the four illustrated choices are **Upright Remote, Classic Controller, Remote + Nunchuk, and Horizontal Remote**. One large tester shows the active type, with all four small illustrated choices below. **L1 + R1 after joining cycles Wii types**; clicking a type also keeps the current face orientation. With gyro pointing off or unavailable, the right stick supplies relative IR pointing for upright Remote and Remote + Nunchuk (horizontal Remote also has stick pointing). R3 recenters the pointer. R1 supplies shake for Remote modes; Nunchuk uses the left stick, L1 for C and left trigger for Z. Classic uses both sticks and its own buttons, without duplicate Remote bindings. Source accelerometer input drives the Remote, and enabled gyro plus accelerometer enable Dolphin gyro pointing instead of the vertical modes' stick pointer; **R3 alone recenters the pointer**. The controller card shows motion bars only while gyro is active and readable, plus missing/failed sensor status. Classic does not consume Remote motion. A separate Nunchuk motion source and the MotionPlus extension remain unimplemented.
+4. While playing, press **R3 + Select/Back** together on a paired controller. Input is blocked and the **Settings overlay** opens over the paused emulator. Switching to another app during gameplay also pauses the game on desktops that report the foreground window. **Resume** is selected first. Press A or click it to continue with the same controllers. Move down to **Controller pairing** or **Close game** with the D-pad or left stick, then press A to select. Press Start once or Esc to resume directly from the settings overlay. **Close game** runs normal game shutdown and progress sync. Inside controller pairing, hold Start to apply and play. The same pairing screen applies changes without restarting. For Wii, the four illustrated choices are **Upright Remote, Classic Controller, Remote + Nunchuk, and Horizontal Remote**. One large tester shows the active type, with all four small illustrated choices below. **L1 + R1 after joining cycles Wii types**; clicking a type also keeps the current face orientation. With gyro pointing off or unavailable, the right stick supplies relative IR pointing for upright Remote and Remote + Nunchuk (horizontal Remote also has stick pointing). R3 recenters the pointer. R1 supplies shake for Remote modes; Nunchuk uses the left stick, L1 for C and left trigger for Z. Classic uses both sticks and its own buttons, without duplicate Remote bindings. Source accelerometer input drives the Remote, and enabled gyro plus accelerometer enable Dolphin gyro pointing instead of the vertical modes' stick pointer; **R3 alone recenters the pointer**. The controller card shows motion bars only while gyro is active and readable, plus missing/failed sensor status. Classic does not consume Remote motion. A separate Nunchuk motion source and the MotionPlus extension remain unimplemented.
 5. Disconnect a paired controller. The game pauses and pairing opens automatically. Reconnect and explicitly join again, or continue with another joined controller. Unpaired-device removal does not interrupt play.
 6. Use **Cancel game** in pairing or close the emulator normally to return to the list. An emulator failure also returns to the list with its exit status. Closing/quitting Broomm requests normal emulator shutdown first; if it remains open, the app retains ownership and explains how to close it. It never forcibly terminates owner gameplay.
 

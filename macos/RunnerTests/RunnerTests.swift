@@ -18,6 +18,28 @@ private class QuitTestWindow: MainFlutterWindow {
 }
 
 class RunnerTests: XCTestCase {
+  func testDisconnectedCemuOutput() {
+    XCTAssertEqual(cemuOutputAvailable(UUID().uuidString), false)
+  }
+
+  @MainActor
+  func testCemuFocusLossKeepsControllerIdentityButReleasesInput() throws {
+    let controller = GCController.withExtendedGamepad()
+    let pad = try XCTUnwrap(controller.extendedGamepad)
+    pad.buttonA.setValue(1)
+    pad.leftThumbstick.setValueForXAxis(1, yAxis: 0)
+    let active = BroommRemoteScreen.controllerReport(controller, focused: true, playingCemu: true)
+    let inactive = BroommRemoteScreen.controllerReport(controller, focused: false, playingCemu: true)
+    XCTAssertEqual(active["buttons"] as? Int, 1)
+    XCTAssertEqual(try XCTUnwrap(active["device"] as? String), inactive["device"] as? String)
+    XCTAssertEqual(inactive["connected"] as? Bool, true)
+    XCTAssertEqual(inactive["buttons"] as? Int, 0)
+    XCTAssertEqual(inactive["axes"] as? [Int], [0,0,0,0,0,0])
+    let removed = BroommRemoteScreen.controllerReport(nil, focused: false, playingCemu: true)
+    XCTAssertEqual(removed["connected"] as? Bool, false)
+    XCTAssertNil(removed["device"])
+  }
+
   func testRemoteGamePadVideoRetainsWideAspectWithinSourcePixels() throws {
     let large = try XCTUnwrap(remoteVideoCaptureSize(sourceWidth: 3840, sourceHeight: 2160, widescreen: true))
     XCTAssertEqual(large.width, 2560)

@@ -10,16 +10,18 @@ import 'remote/protocol.dart';
 import 'session.dart' show BridgeStatus;
 
 /// Cemu's concrete controller/pause adapter. Broomm source identities are
-/// explicitly paired to one native DSU GamePad; no SDL IDs cross this boundary.
+/// explicitly paired to one native DSU controller; no SDL IDs cross this boundary.
 class CemuSessionControl {
   CemuSessionControl(
     this.sources,
     this.title, {
+    this.controller = WiiUController.gamePad,
     required this.changed,
     required this.problem,
   }) : input = CemuRemoteInput(onProblem: problem);
   final CemuControllerSources sources;
   final String title;
+  final WiiUController controller;
   final void Function(BridgeStatus) changed;
   final void Function(String) problem;
   final CemuRemoteInput input;
@@ -49,6 +51,7 @@ class CemuSessionControl {
     await input.start();
     for (final source in sources.current) _receive(source);
     _samples = sources.samples.listen(_receive);
+    if (controller == WiiUController.pro) return;
     _touch = sources.touches.listen((touch) {
       if (!_active || touch == null) {
         input.cancelTouch();
@@ -80,22 +83,7 @@ class CemuSessionControl {
     await _poll();
   }
 
-  List<ControllerDevice> get devices => [
-    for (final sample in _devices.values)
-      if (sources.milliseconds - sample.at <= 350)
-        ControllerDevice(
-          sample.id,
-          sample.remote ? 'Remote controller' : 'Local controller',
-          sample.pad.buttons,
-          sample.pad.axes[0],
-          sample.pad.axes[1],
-          rx: sample.pad.axes[2],
-          ry: sample.pad.axes[3],
-          lt: sample.pad.axes[4],
-          rt: sample.pad.axes[5],
-          sensors: 0,
-        ),
-  ];
+  List<ControllerDevice> get devices => sources.devices;
   bool get _paired =>
       _players.length == 1 &&
       devices.any((d) => d.id == _players.single.deviceId);
@@ -117,7 +105,7 @@ class CemuSessionControl {
             ? 'The native bridge is not reporting.'
             : receipt['title'] != title
             ? 'Check Cemu for a game loading error or a different title.'
-            : 'Cemu has not connected to the GamePad. Check the DSU controller profile.';
+            : 'Cemu has not connected to the ${controller.label}. Check the DSU controller profile.';
         problem(
           'Cemu is still waiting for startup. $reason Use Cancel launch to close Cemu safely, or wait if it is still loading.',
         );

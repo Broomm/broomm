@@ -38,6 +38,84 @@ void main() {
   });
   tearDown(() => data.delete(recursive: true));
 
+  test('local game recovers a missing output on the next launch after interruption', () async {
+    final e = emulator()..remoteScreen = false;
+    final file = await write(
+      '$portable/settings.xml',
+      '<content><Audio><api>3</api><TVDevice>Head &amp; phones</TVDevice>'
+          '<PadDevice/><TVVolume>0</TVVolume></Audio></content>',
+    );
+    expect(
+      await CemuRemoteLayout.prepare(
+        e,
+        outputAvailable: (uid) async {
+          expect(uid, 'Head & phones');
+          return false;
+        },
+      ),
+      true,
+    );
+    final temporary = cemuXml(await file.readAsString(), 'content').rootElement;
+    expect(temporary.getElement('open_pad'), isNull);
+    final audio = temporary.getElement('Audio')!;
+    expect(audio.getElement('TVDevice')!.innerText, 'default');
+    expect(audio.getElement('PadDevice')!.innerText, isEmpty);
+    expect(audio.getElement('TVVolume')!.innerText, '0');
+    expect(
+      await CemuRemoteLayout.prepare(e, outputAvailable: (uid) async => true),
+      false,
+    );
+    final restored = cemuXml(await file.readAsString(), 'content');
+    expect(
+      restored.findAllElements('TVDevice').single.innerText,
+      'Head & phones',
+    );
+    expect(await CemuRemoteLayout.journal(root).exists(), false);
+  });
+
+  test('remote game preserves connected output and in-game changes during recovery', () async {
+    final file = await write(
+      '$portable/settings.xml',
+      '<content><open_pad>false</open_pad><Audio><api>3</api>'
+          '<TVDevice>speaker</TVDevice><PadDevice>away</PadDevice></Audio></content>',
+    );
+    expect(
+      await CemuRemoteLayout.prepare(
+        emulator(),
+        outputAvailable: (uid) async => uid == 'speaker',
+      ),
+      true,
+    );
+    final temporary = cemuXml(await file.readAsString(), 'content');
+    expect(temporary.findAllElements('TVDevice').single.innerText, 'speaker');
+    expect(temporary.findAllElements('PadDevice').single.innerText, 'default');
+    await file.writeAsString(
+      patchCemuSettings(await file.readAsString(), {
+        'Audio': <String, Object>{'PadDevice': 'replacement', 'TVVolume': 42},
+      }),
+    );
+    await CemuRemoteLayout.restore(root);
+    final recovered = cemuXml(await file.readAsString(), 'content');
+    expect(
+      recovered.findAllElements('PadDevice').single.innerText,
+      'replacement',
+    );
+    expect(recovered.findAllElements('TVVolume').single.innerText, '42');
+    expect(recovered.findAllElements('open_pad').single.innerText, 'false');
+  });
+
+  test('failed device observation leaves settings and journal untouched', () async {
+    const original =
+        '<content><Audio><api>3</api><TVDevice>speaker</TVDevice></Audio></content>';
+    final file = await write('$portable/settings.xml', original);
+    await expectLater(
+      CemuRemoteLayout.prepare(emulator(), outputAvailable: (_) async => null),
+      throwsStateError,
+    );
+    expect(await file.readAsString(), original);
+    expect(await CemuRemoteLayout.journal(root).exists(), false);
+  });
+
   test('native save boundary excludes other accounts, titles and console identity across builds', () async {
     final base = '$root/user/mlc01';
     final own = '$base/usr/save/00050000/12345678/user';

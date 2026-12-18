@@ -29,6 +29,14 @@ enum ControllerTarget {
       this == psx || this == ps2 || this == ps3 || this == psp;
 }
 
+enum WiiUController {
+  gamePad('GamePad'),
+  pro('Pro Controller');
+
+  const WiiUController(this.label);
+  final String label;
+}
+
 enum WiiMode {
   upright('Upright Remote'),
   classic('Classic Controller'),
@@ -164,6 +172,9 @@ class Pairing {
   final int capacity;
   final ControllerTarget target;
   final List<PlayerAssignment> players = [];
+  // Cemu binds one emulated controller at launch. Rejoining only replaces
+  // its physical source, even after a disconnect.
+  WiiUController wiiUController = WiiUController.gamePad;
   int get visibleSlots => (players.length + 1).clamp(1, capacity);
   bool join(int id, {ControllerDevice? device}) {
     if (players.length == capacity || players.any((p) => p.deviceId == id))

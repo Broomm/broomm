@@ -211,6 +211,31 @@ inline void request_close(Host* host) {
   },pending);
   host->close_timeout=g_timeout_add_seconds(5,fallback,host);
 }
+// EWMH identifies the active top-level window, even when keyboard focus
+// is on a child widget. Unavailable ownership is not a focus transition.
+inline unsigned long foreground_pid(GdkDisplay* display) {
+  if (!GDK_IS_X11_DISPLAY(display)) return 0;
+  Display* x = GDK_DISPLAY_XDISPLAY(display);
+  auto property = [x](Window window, const char* name, Atom type) -> unsigned long {
+    Atom actual = None;
+    int format = 0;
+    unsigned long count = 0, remaining = 0, value = 0;
+    unsigned char* bytes = nullptr;
+    Atom key = XInternAtom(x, name, True);
+    if (key != None &&
+        XGetWindowProperty(x, window, key, 0, 1, False, type, &actual, &format,
+                           &count, &remaining, &bytes) == Success &&
+        bytes && actual == type && format == 32 && count == 1 && !remaining)
+      value = *reinterpret_cast<unsigned long*>(bytes);
+    if (bytes) XFree(bytes);
+    return value;
+  };
+  gdk_x11_display_error_trap_push(display);
+  Window active = property(DefaultRootWindow(x), "_NET_ACTIVE_WINDOW", XA_WINDOW);
+  auto pid = active ? property(active, "_NET_WM_PID", XA_CARDINAL) : 0;
+  return gdk_x11_display_error_trap_pop(display) == 0 ? pid : 0;
+}
+
 inline void register_host(FlView* view,GtkWindow* window) {
   auto* host=new Host();host->window=window;
   g_autoptr(FlStandardMethodCodec) codec=fl_standard_method_codec_new();
@@ -218,6 +243,12 @@ inline void register_host(FlView* view,GtkWindow* window) {
   fl_method_channel_set_method_call_handler(host->channel,+[](FlMethodChannel*,FlMethodCall* call,gpointer data){
     auto* host=static_cast<Host*>(data);const char* method=fl_method_call_get_name(call);FlValue* args=fl_method_call_get_args(call);
     try {
+      if (!strcmp(method, "foregroundPid")) {
+        auto pid = foreground_pid(gtk_widget_get_display(GTK_WIDGET(host->window)));
+        g_autoptr(FlValue) value = pid ? fl_value_new_int(pid) : fl_value_new_null();
+        fl_method_call_respond_success(call, value, nullptr);
+        return;
+      }
       if (!strcmp(method, "isFullscreen")) {
         GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(host->window));
         g_autoptr(FlValue) value = fl_value_new_bool(

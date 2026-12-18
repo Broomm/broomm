@@ -10,6 +10,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class RecordingHost extends DesktopHost {
+  int? foreground;
+  Completer<int?>? pendingFocus;
+  @override
+  Future<int?> foregroundPid() async =>
+      pendingFocus == null ? foreground : await pendingFocus!.future;
   bool fullscreen = false;
   @override
   Future<bool> isFullscreen() async => fullscreen;
@@ -178,6 +183,85 @@ class MacWindowHost extends RecordingHost {
 }
 
 void main() {
+  test(
+    'focus loss pauses once, preserves mappings and requires explicit resume',
+    () async {
+      final session = PausedSession();
+      final host = RecordingHost();
+      final model = PrototypeModel('/unused', host: host, gameSession: session)
+        ..screen = Screen.playing
+        ..pairing = (Pairing(1)
+          ..join(10)
+          ..toggleLayout(10));
+      addTearDown(model.dispose);
+      Future<void> foreground(int? pid) async {
+        host.foreground = pid;
+        session.emit(blocked: false, paused: 0);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await foreground(777); // Still handing off from the launcher.
+      await foreground(123);
+      await foreground(null);
+      expect(session.commands, 0);
+      session.pauseAck = Completer<void>();
+      await foreground(456);
+      expect(session.applied.single.$2, isFalse);
+      expect(host.shown, 0);
+      session.emit();
+      session.pauseAck!.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(model.screen, Screen.menu);
+      expect(host.shown, 1);
+      expect(model.canPlay, isTrue);
+      await model.play();
+      expect(model.screen, Screen.playing);
+      expect(session.applied.last.$2, isTrue);
+      expect(session.applied.last.$1.single.deviceId, 10);
+      expect(session.applied.last.$1.single.swapFaces, isTrue);
+      await foreground(456);
+      expect(session.commands, 2);
+      await foreground(123);
+      await foreground(456);
+      expect(session.commands, 3);
+    },
+  );
+
+  test('a late focus result cannot replace a disconnect with a menu', () async {
+    final session = PausedSession();
+    final host = RecordingHost()..foreground = 123;
+    final model = PrototypeModel('/unused', host: host, gameSession: session)
+      ..screen = Screen.playing
+      ..pairing = (Pairing(1)..join(10));
+    addTearDown(model.dispose);
+    session.emit(blocked: false, paused: 0);
+    await Future<void>.delayed(Duration.zero);
+    host.pendingFocus = Completer<int?>();
+    session.emit(blocked: false, paused: 0);
+    session.emit(request: 'disconnect', serial: 1, devices: []);
+    host.pendingFocus!.complete(456);
+    await Future<void>.delayed(Duration.zero);
+    expect(model.screen, Screen.pairing);
+    expect(model.pairing!.players, isEmpty);
+    expect(session.commands, 0);
+  });
+
+  test('disconnect while already paused routes to pairing without a second request', () async {
+    final session = PausedSession();
+    final model =
+        PrototypeModel('/unused', host: RecordingHost(), gameSession: session)
+          ..screen = Screen.playing
+          ..pairing = (Pairing(1)..join(10));
+    addTearDown(model.dispose);
+    session.emit(request: 'menu', serial: 1);
+    await Future<void>.delayed(Duration.zero);
+    expect(model.screen, Screen.menu);
+    session.emit(request: 'menu', serial: 1, devices: []);
+    expect(model.screen, Screen.pairing);
+    expect(model.pairing!.players, isEmpty);
+    expect(model.canPlay, isFalse);
+  });
+
   testWidgets('a failed fullscreen query does not prevent a normal launch', (
     tester,
   ) async {

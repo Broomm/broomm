@@ -178,6 +178,34 @@ void main() {
     }
     expect(await manager.data.exists(), false);
   });
+  test('macOS selects native Metal Cemu and recognizes previous Intel installations', () async {
+    for (final host in ['macos-arm64', 'macos-x64']) {
+      final shipping = ManagedEmulators(
+        Directory('${root.path}/$host'),
+        hostOverride: host,
+        asset: (p) => File(p).readAsString(),
+      );
+      addTearDown(shipping.dispose);
+      final item = (await shipping.readPlan(only: {'cemu'})).items.single;
+      expect(item.build.architecture, host.split('-').last);
+      expect(item.build.cemuMetal, isTrue);
+      final inventory = jsonDecode(
+        await File(item.build.integrityAsset).readAsString(),
+      );
+      expect(inventory['files'][item.build.executable], item.build.hash);
+      final old = shipping.previousBuilds.singleWhere(
+        (b) => b.id == 'cemu' && b.version == '2.6',
+      );
+      shipping.installed['cemu'] = old.hash;
+      expect(shipping.ready('Cemu'), isTrue);
+      expect(shipping.buildFor('Cemu')!.cemuMetal, isFalse);
+      final legacy = jsonDecode(await File(old.integrityAsset).readAsString());
+      expect(
+        legacy['files'][old.executable],
+        '131d7bc399e84516ca6f8bb34ed50cd06e95a295a96fd661fa0fdcba5a737217',
+      );
+    }
+  });
   test('shipping setup needs only HTTPS downloads and retains exact legacy core-slot compatibility', () async {
     final data = Directory('${root.path}/shipping-setup');
     final shipping = ManagedEmulators(
@@ -198,8 +226,8 @@ void main() {
     final all = await shipping.readPlan();
     expect(all.items, hasLength(14));
     final cemu = all.items.singleWhere((i) => i.build.id == 'cemu');
-    expect(cemu.build.version, '2.6');
-    expect(cemu.build.architecture, 'x64');
+    expect(cemu.build.version, 'Broomm 1.0.2');
+    expect(cemu.build.architecture, 'arm64');
     expect(cemu.downloads.values.single.prepare, 'macos-adhoc');
     expect(
       all.items

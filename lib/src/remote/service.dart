@@ -1035,6 +1035,19 @@ class RemoteScreenService extends ChangeNotifier with WidgetsBindingObserver {
     _sendPad();
   }
 
+  Future<void> cemuPairing(bool enabled) async {
+    // Linux and Windows already publish raw samples during navigation.
+    if (!Platform.isMacOS) return;
+    try {
+      await channel
+          .invokeMethod<void>('cemuPairing', enabled)
+          .timeout(const Duration(seconds: 2));
+    } catch (error) {
+      if (enabled) rethrow;
+      onEvent?.call('Could not stop Cemu controller monitoring. $error');
+    }
+  }
+
   void _setInput(bool enabled) {
     unawaited(
       channel

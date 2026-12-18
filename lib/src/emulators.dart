@@ -31,6 +31,7 @@ class PreparedEmulator {
     this.retroNativeStateNames = false,
     this.retroStateDirectory,
     this.linuxLauncher,
+    this.cemuMetal = false,
     this.armadaDualScreen = false,
   });
   final String name, root, executable;
@@ -48,6 +49,7 @@ class PreparedEmulator {
   // A reviewed AppImage may carry a bundled ELF loader. Its launcher remains
   // separately inventoried; executable/build identity refers to the emulator.
   final String? linuxLauncher;
+  final bool cemuMetal;
   final bool armadaDualScreen;
   bool get armadaGamingMode =>
       armadaDualScreen &&

@@ -32,9 +32,9 @@ class PreparingSession extends PausedSession {
 }
 
 void main() {
-  for (final action in ['pairing', 'close', 'resume']) {
+  for (final action in ['pairing', 'close', 'resume', 'start', 'pointer']) {
     testWidgets(
-      'settings overlay can $action through native controller input',
+      'paused game handles $action with the current player assignment',
       (t) async {
         final session = NavigationSession()..alive = false;
         final model = PrototypeModel(
@@ -86,7 +86,9 @@ void main() {
         session.pauseAck!.complete();
         await t.pumpAndSettle();
         expect(find.text('Settings overlay'), findsOneWidget);
+        expect(find.text('Resume'), findsOneWidget);
         if (action == 'pairing') {
+          await controller('down');
           await controller('down');
           await controller('up');
           await controller('accept');
@@ -96,14 +98,20 @@ void main() {
           expect(session.commands, commands);
         } else if (action == 'close') {
           await controller('down');
+          await controller('down');
           await controller('accept');
           await t.pumpAndSettle();
           expect(session.stops, 1);
           expect(find.text('Home game'), findsOneWidget);
         } else {
-          await controller('home');
+          if (action == 'pointer') {
+            await t.tap(find.text('Resume'));
+          } else {
+            await controller(action == 'start' ? 'home' : 'accept');
+          }
           await t.pumpAndSettle();
           expect(model.screen, Screen.playing);
+          expect(session.applied.last.$1.single.deviceId, 10);
           expect(session.stops, 0);
         }
         await t.pumpWidget(const SizedBox());

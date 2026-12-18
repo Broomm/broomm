@@ -11,6 +11,7 @@ import 'retroarch_control.dart';
 import 'session_log.dart';
 import 'session_lease.dart';
 import 'switch_launch_identity.dart';
+import 'remote/cemu_layout.dart';
 import 'remote/layout.dart';
 import 'remote/cemu_sources.dart';
 import 'cemu_process.dart';
@@ -1079,7 +1080,7 @@ class GameSession {
       try {
         await RemoteLayout.restore(prepared);
       } catch (e) {
-        onProblem?.call('Remote layout recovery is pending: $e');
+        onProblem?.call('Emulator settings recovery is pending: $e');
       }
     }
     finalizingProgress = false;

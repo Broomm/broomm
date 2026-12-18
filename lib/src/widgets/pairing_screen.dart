@@ -37,12 +37,18 @@ class PairingScreen extends StatelessWidget {
               ),
               SizedBox(height: compact ? 4 : 8),
               Text(
-                m.paused
+                m.choosingWiiUController
+                    ? 'Choose a controller before launch. Touch requires GamePad.'
+                    : pairing.target == ControllerTarget.wiiu && m.paused
+                    ? '${pairing.wiiUController.label} · Relaunch to change controller type'
+                    : m.paused
                     ? 'Press buttons to test your mapping'
                     : 'Waiting for the emulator to pause…',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: m.paused ? accent : muted),
+                style: TextStyle(
+                  color: m.paused || m.choosingWiiUController ? accent : muted,
+                ),
               ),
               SizedBox(height: compact ? 14 : 24),
               Expanded(child: _players(pairing)),
@@ -87,7 +93,11 @@ class PairingScreen extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   Text(
-                    compact
+                    pairing.target == ControllerTarget.wiiu
+                        ? m.choosingWiiUController
+                              ? 'L1 + R1: join / change type · L3 + R1: swap face buttons'
+                              : 'L1 + R1: join · L3 + R1: swap face buttons'
+                        : compact
                         ? 'L1 + R1: join · L3 + R1: swap · L3 + R2: gyro'
                         : pairing.target == ControllerTarget.wii
                         ? 'L1 + R1: join / Wii type · L3 + R1: swap face buttons\nL3 + R2: gyro on/off · Hold Select: remove · Hold Start: play'
@@ -144,7 +154,9 @@ class PairingScreen extends StatelessWidget {
 
   Widget _players(Pairing pairing) => LayoutBuilder(
     builder: (context, constraints) {
-      final wii = pairing.target == ControllerTarget.wii;
+      final wii =
+          pairing.target == ControllerTarget.wii ||
+          model.choosingWiiUController;
       final gap = constraints.maxHeight < 320 ? 10.0 : 18.0;
       var columns = 1;
       var bestFit = -1.0;
@@ -209,7 +221,8 @@ class PairingScreen extends StatelessWidget {
     final d = p == null
         ? null
         : m.devices.where((d) => d.id == p.deviceId).firstOrNull;
-    final motion = d == null || p == null
+    final motion =
+        d == null || p == null || pairing.target == ControllerTarget.wiiu
         ? null
         : MotionTester(
             device: d,
@@ -271,15 +284,16 @@ class PairingScreen extends StatelessWidget {
                         Icons.swap_horiz,
                         () => m.layout(p.deviceId),
                       ),
-                      _action(
-                        p.gyroEnabled
-                            ? 'Gyro on (L3 + R2)'
-                            : 'Gyro off (L3 + R2)',
-                        p.gyroEnabled
-                            ? Icons.screen_rotation
-                            : Icons.screen_lock_rotation,
-                        () => m.gyro(p.deviceId),
-                      ),
+                      if (pairing.target != ControllerTarget.wiiu)
+                        _action(
+                          p.gyroEnabled
+                              ? 'Gyro on (L3 + R2)'
+                              : 'Gyro off (L3 + R2)',
+                          p.gyroEnabled
+                              ? Icons.screen_rotation
+                              : Icons.screen_lock_rotation,
+                          () => m.gyro(p.deviceId),
+                        ),
                       _action(
                         'Remove controller',
                         Icons.close,
@@ -330,13 +344,16 @@ class PairingScreen extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white60),
               ),
-              if (pairing.target == ControllerTarget.wii)
+              if (pairing.target == ControllerTarget.wii ||
+                  m.choosingWiiUController)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Flexible(
                       child: Text(
-                        p.wiiMode.label,
+                        m.choosingWiiUController
+                            ? pairing.wiiUController.label
+                            : p.wiiMode.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -359,27 +376,47 @@ class PairingScreen extends StatelessWidget {
                   child: ControllerTester(
                     target: pairing.target,
                     assignment: p,
+                    wiiUController: pairing.wiiUController,
                     device: d,
                   ),
                 ),
               ),
               if (motion != null) motion,
-              if (pairing.target == ControllerTarget.wii)
+              if (pairing.target == ControllerTarget.wii ||
+                  m.choosingWiiUController)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final mode in WiiMode.values)
+                    for (final (label, selected, assignment, controller, choose)
+                        in [
+                          if (m.choosingWiiUController)
+                            for (final mode in WiiUController.values)
+                              (
+                                mode.label,
+                                pairing.wiiUController == mode,
+                                p,
+                                mode,
+                                () => m.wiiUController(mode),
+                              )
+                          else
+                            for (final mode in WiiMode.values)
+                              (
+                                mode.label,
+                                p.wiiMode == mode,
+                                p.withWiiMode(mode),
+                                pairing.wiiUController,
+                                () => m.wiiMode(p.deviceId, mode),
+                              ),
+                        ])
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Semantics(
-                            selected: p.wiiMode == mode,
+                            selected: selected,
                             child: ConsoleButton(
-                              onPressed: m.busy
-                                  ? null
-                                  : () => m.wiiMode(p.deviceId, mode),
+                              onPressed: m.busy ? null : choose,
                               radius: 10,
-                              fill: p.wiiMode == mode
+                              fill: selected
                                   ? const Color(0xff33534f)
                                   : Colors.transparent,
                               padding: const EdgeInsets.symmetric(vertical: 5),
@@ -389,13 +426,14 @@ class PairingScreen extends StatelessWidget {
                                     height: 36,
                                     width: 105,
                                     child: ControllerTester(
-                                      target: ControllerTarget.wii,
-                                      assignment: p.withWiiMode(mode),
+                                      target: pairing.target,
+                                      assignment: assignment,
+                                      wiiUController: controller,
                                       miniature: true,
                                     ),
                                   ),
                                   Text(
-                                    mode.label,
+                                    label,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(fontSize: 10),
                                   ),

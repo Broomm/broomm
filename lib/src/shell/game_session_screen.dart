@@ -304,6 +304,8 @@ class _GameSessionScreenState extends State<GameSessionScreen> {
                                   Text(
                                     m.session.finalizingProgress
                                         ? 'Your local recovery copy stays on this device if the transfer cannot finish.'
+                                        : widget.game.emulator == 'Cemu'
+                                        ? 'Release the controller buttons. Play will begin when Cemu is ready.'
                                         : 'Pairing appears when the game and controller input are ready.',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(

@@ -182,7 +182,7 @@ class CemuRemoteInput {
     packet[20] = index;
     final connected = index == 0 && _present;
     packet[21] = connected ? 2 : 0;
-    packet[22] = 2; // DS4 protocol layout; Cemu maps this to its Wii U GamePad.
+    packet[22] = 2; // DS4 protocol layout; Cemu maps this to the selected controller.
     packet[23] = 1;
     packet.setRange(24, 30, _mac);
     packet[30] = 5;

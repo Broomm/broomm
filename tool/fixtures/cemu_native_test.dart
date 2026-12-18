@@ -11,6 +11,7 @@ import 'package:broomm/src/session.dart';
 import 'package:broomm/src/session_lease.dart';
 import 'package:broomm/src/progress/file_hash.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xml/xml.dart';
 
 // Explicit developer integration check; never launch an emulator in ordinary
 // unit tests. The source must be the reviewed, privately signed Cemu bundle.
@@ -54,6 +55,7 @@ void main() {
         null,
         null,
         userDirectory: launcher.$2,
+        cemuMetal: true,
       );
       final arguments = await const CemuAdapter().configurationArguments(
         emulator,
@@ -118,6 +120,17 @@ void main() {
       expect(await child.exitCode.timeout(const Duration(seconds: 20)), 0);
       exited = true;
       expect(kernel.writer(), isNull);
+      final settings = await readCemuXml(File('${emulator.user}/settings.xml'));
+      final root = cemuXml(settings, 'content').rootElement;
+      final audio = root.findElements('Audio').single;
+      expect(audio.findElements('api').single.innerText, '3');
+      expect(audio.findElements('TVDevice').single.innerText, 'default');
+      final graphics = root.findElements('Graphic').single;
+      expect(
+        graphics.findElements('api').single.innerText,
+        '2',
+        reason: 'Cemu should retain Metal after closing the macOS profile.',
+      );
     } finally {
       await input.close();
       if (child == null || exited) {

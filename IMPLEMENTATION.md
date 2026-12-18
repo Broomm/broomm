@@ -1,5 +1,91 @@
 # Implementation plan
 
+## Native macOS Cemu and Metal shutdown — 2026-12-15
+
+[Release 1.0.2](https://github.com/Broomm/broomm-cemu/releases/tag/broomm-1.0.2)
+was [built and published](https://github.com/Broomm/broomm-cemu/actions/runs/49631844871)
+from 5ccb920e. The fork removes the erroneous release of the view-owned
+Metal layer. Both downloaded images passed digest, signature and architecture
+checks and [nine isolated game shutdown trials](docs/cemu-and-desktop-remote.md#verification-boundary).
+Intel execution used Rosetta on Apple Silicon. Native Intel hardware, audible
+output and whether Metal corrects the owner's visual glitches remain unverified.
+
+The two macOS plans select the native architecture. Existing 2.6 installs
+remain selectable until manual setup. Only the reviewed fork defaults to
+Metal, and only without a saved choice. Linux and Windows retain upstream 2.6.
+Both managed download and installation paths passed in isolated roots.
+A real 2.6 to 1.0.2 upgrade kept the MLC path, a marker file and saved Vulkan
+selection. A fresh Apple Silicon installation launched Pokémon Rumble U with
+the default Metal configuration and a Pro profile, reached the right title,
+paused and exited via the overlay in 168 ms with the writer lock released.
+The private no-game test and native cache/audio checks passed, including
+ASan/UBSan for the native checks. Flutter analysis passed and the test suite
+passed 925 tests with one skip. The universal macOS ZIP passed extraction,
+signature checks and comparison of the packaged Cemu recipes and inventories.
+
+## Wii U GamePad and Pro Controller selection — 2026-12-15
+
+Desktop Cemu pairing runs before emulator launch and save preparation.
+Broomm uses the existing local and remote source identities for both
+pairing and gameplay. L1 + R1 or the illustrated selector changes type.
+Cemu reads one DSU profile at startup. Rejoining a physical controller
+keeps the type. The default for each launch is GamePad. Pro uses its
+own native mapping IDs and skips the touch subscription.
+
+Working tree based on b03d669, macOS 27.2.1, Apple M5 Pro, Cemu 2.6
+under Rosetta, Vulkan and warm caches. The isolated Pokémon Rumble U
+WUA fixture reached the expected title with a DSU reader in 5.859 s
+(Pro) and 5.525 s (GamePad). Both runs closed via the overlay protocol,
+released the writer lock and retained the expected native controller
+type. See `build/pro/game.log`. These tests use neutral virtual input.
+Analysis passed, 923 Flutter tests passed with one skip and all 17
+RunnerTests passed. Tests cover shoulder and pointer selection, profile
+replacement, input packets, assignment handoff and disconnection during
+startup. Logs are under `build/pro/`. Physical Pro Controller gameplay,
+remote visuals and native Linux and Windows checks remain outstanding.
+
+
+## Cemu disconnected audio output on macOS — 2026-12-15
+
+Cemu 2.6 failed TV audio initialization with an unavailable MOMENTUM 4
+output and blocked during DSU shutdown. Broomm now checks selected Cubeb
+outputs before launch and temporarily substitutes the default for absent
+devices. The existing session journal recovers the original selection
+after writer exit, including recovery on a subsequent launch.
+
+Working tree based on b03d669, macOS 27.2.1 on Apple M5 Pro. The native
+probe reported the saved headphones absent and the built-in speaker
+available. An isolated Pokémon Rumble U WUA run under Rosetta with Vulkan,
+warm caches and the Fosi Audio SK02 system default used the probe result
+through the Dart test adapter. The title appeared in the receipt at
+5.405 seconds. Overlay shutdown exited with status zero in 369 ms, released
+the writer lock and restored the saved output. No selected-device error
+recurred. See `build/rumble/game.log`. Analysis passed, 918 Flutter tests
+passed with one skip and 17 native RunnerTests passed. Listening and
+reconnecting the physical headphones in the packaged app remain owner
+checks. Device changes during play are outside this launch check.
+
+## Desktop focus loss and Resume — 2026-12-15
+
+The owner reported successful Mac gameplay after the Metal and CoreAudio
+changes, then reported losing controller assignments on switching apps.
+macOS Cemu now sends neutral samples with the same connected controller
+identity when the game and launcher are in the background. The desktop
+model watches foreground ownership during active play, at most ten times
+per second. It waits for the emulator to own focus after each handoff
+before treating another known owner as a pause request. Unknown window
+ownership does not imply a disconnect. The shared menu focuses Resume
+first when pairing is valid. Actual disconnects still require pairing.
+
+Working tree based on b03d669. On macOS 27.2.1, analysis passed, 915 Flutter
+tests passed with one skip and all 16 RunnerTests passed. Tests cover
+assignment retention, repeated handoff, missing and delayed observations,
+real device removal, the native neutral report and menu activation by
+controller and pointer. See `build/focus-all.log` and `build/focus-native.log`.
+Physical app switching remains an owner check. Windows and Linux native
+checks remain outstanding. Linux uses X11 foreground window ownership
+when available. Native Wayland foreground tracking is unavailable.
+
 ## Appearance scale sliders — 2026-12-15
 
 On main based on `d1a0fe7`, both [Appearance controls](README.md#home-and-save-sync-preview)
@@ -16,6 +102,45 @@ The full suite recorded 875 passes, one skip and one existing failure
 in the Intel RPCS3 prerequisite check because Rosetta is unavailable
 (`build/scale-all.log`). The universal macOS ZIP and extracted signature
 passed verification. Physical TV and other native hosts remain unverified.
+
+## Cemu Metal cache and CoreAudio — 2026-12-15
+
+On macOS 27.2.1 (26B8132), M5 Pro, Cemu 2.6 under Rosetta, the owner
+confirmed Pokémon Rumble U gameplay but heard silence with either output
+selection. Metal could not create its cache in the Darwin cache directory.
+CoreAudio rejected 256-frame requests against a 140-frame limit.
+
+The local macOS bridge on b03d669 redirects the cache query and increases
+output render capacity. Isolated launches with copies of the same WUA and
+shader cache measured 28.865 s from process preparation to title readiness
+before the change, 9.066 s with an empty Metal cache and 5.591 s with the
+generated cache reused. The last run used the explicit MOMENTUM 4 output
+instead of system default. Both release bridge runs exited normally with
+writer release and no matching Metal cache or frame-limit errors.
+Temporary instrumentation measured nonzero audio buffers on both routes
+at 44.1 kHz device rate. Listening confirmation remains with the owner.
+Logs are in `build/av/{base,output,final}.log`. The archive and extracted
+signature, analysis, 67 focused tests, native capacity/cache tests and
+their sanitizer run passed. Run `bash tool/ci/run.sh bash tool/check_cemu_macos.sh`
+with or without `--sanitize` to repeat the native checks.
+
+## Cemu audio on macOS — 2026-12-15
+
+The owner confirmed gameplay after the Vulkan change and reported silence.
+An isolated Cemu 2.6 run under Rosetta reproduced the saved DirectSound
+and empty TV device pair. The macOS adapter now handles that pair as well
+as missing settings. The updated no-game fixture verified Cubeb and the
+default TV device after closing Cemu. Analysis and 67 focused tests passed.
+Audible game output remains an owner check.
+
+## Cemu renderer on macOS — 2026-12-15
+
+Cemu 2.6 crashed in OpenGL initialization under Rosetta with no graphics
+API in the portable settings. The shared Cemu setup path now supplies
+Vulkan for missing macOS selections, including existing profiles.
+The focused Flutter checks passed (64 tests). The real no-game macOS
+fixture verified that Cemu retained Vulkan after a normal exit in an
+isolated profile. In-game rendering remains an owner check.
 
 ## Wii U desktop session corrections — 2026-12-15
 

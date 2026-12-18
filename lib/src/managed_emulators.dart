@@ -46,6 +46,7 @@ class TestedBuild {
       linuxPageBytes = j['linux_page_bytes'] as int?,
       symbolsAsset = j['symbols_asset'] as String?,
       coreHash = j['core_sha256'] as String?,
+      cemuMetal = j['cemu_metal'] == true,
       retroNativeStateNames = j['retro_native_state_names'] == true,
       integrityAsset =
           j['integrity_asset'] as String? ??
@@ -89,6 +90,7 @@ class TestedBuild {
   final String? linuxLauncher;
   final int? linuxPageBytes;
   final String? symbolsAsset;
+  final bool cemuMetal;
   final bool retroNativeStateNames;
   final int sdl;
   final Map<String, String> native;
@@ -1746,6 +1748,7 @@ class ManagedEmulators extends ChangeNotifier {
             ? null
             : '${release.path}/${b.bundle}/${b.sdlLibrary}',
         core,
+        cemuMetal: b.cemuMetal,
         armadaDualScreen: b.armadaDualScreen,
         coreId: coreId,
         contentId: contentId,

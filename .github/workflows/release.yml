@@ -247,6 +247,12 @@ jobs:
       - name: Native pause transition sanitizers
         if: ${{ !cancelled() }}
         run: bash tool/ci/run.sh bash tool/check_sony_pause.sh --sanitize
+      - name: Cemu macOS cache and audio regressions
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/run.sh bash tool/check_cemu_macos.sh
+      - name: Cemu macOS cache and audio sanitizers
+        if: ${{ !cancelled() }}
+        run: bash tool/ci/run.sh bash tool/check_cemu_macos.sh --sanitize
       - name: Native remote controller regressions
         if: ${{ !cancelled() }}
         run: bash tool/ci/run.sh bash tool/check_remote_input.sh

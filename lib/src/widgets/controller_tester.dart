@@ -11,11 +11,13 @@ class ControllerTester extends StatelessWidget {
     required this.assignment,
     this.device,
     this.miniature = false,
+    this.wiiUController = WiiUController.gamePad,
   });
   final ControllerTarget target;
   final PlayerAssignment assignment;
   final ControllerDevice? device;
   final bool miniature;
+  final WiiUController wiiUController;
   Map<String, double> get values => device == null
       ? const {}
       : {
@@ -32,11 +34,18 @@ class ControllerTester extends StatelessWidget {
     return RepaintBoundary(
       child: Semantics(
         label: miniature
-            ? assignment.wiiMode.label
+            ? (target == ControllerTarget.wiiu
+                  ? wiiUController.label
+                  : assignment.wiiMode.label)
             : 'Target controller. ${input.entries.where((e) => e.value > .2).map((e) => e.key).join(', ')}',
         child: CustomPaint(
           size: const Size(500, 300),
-          painter: _ControllerPainter(target, assignment.wiiMode, input),
+          painter: _ControllerPainter(
+            target,
+            assignment.wiiMode,
+            wiiUController,
+            input,
+          ),
         ),
       ),
     );
@@ -46,7 +55,8 @@ class ControllerTester extends StatelessWidget {
 // Original vector silhouettes; the controls represent the adapter's target,
 // rather than labels printed on the physical source controller.
 class _ControllerPainter extends CustomPainter {
-  _ControllerPainter(this.target, this.mode, this.values);
+  _ControllerPainter(this.target, this.mode, this.wiiUController, this.values);
+  final WiiUController wiiUController;
   final ControllerTarget target;
   final WiiMode mode;
   final Map<String, double> values;
@@ -285,7 +295,23 @@ class _ControllerPainter extends CustomPainter {
 
   void gamepad() {
     if (target == ControllerTarget.wiiu) {
-      wiiu();
+      if (wiiUController == WiiUController.pro) {
+        grips();
+        text('WII U PRO', const Offset(250, 99), size: 11);
+        pill('ZL', 'ZL', 130, 43);
+        pill('ZR', 'ZR', 370, 43);
+        pill('L', 'L', 130, 70);
+        pill('R', 'R', 370, 70);
+        stick('Left Stick', 131, 128, click: 'L3', label: 'L3');
+        stick('Right Stick', 369, 128, click: 'R3', label: 'R3');
+        dpad(184, 190, step: 17);
+        diamond({'B': 'B', 'A': 'A', 'Y': 'Y', 'X': 'X'}, 316, 190, step: 27);
+        pill('Select', '−', 223, 135, width: 36);
+        pill('Start', '+', 277, 135, width: 36);
+        c.drawCircle(const Offset(250, 166), 10, edge);
+      } else {
+        wiiu();
+      }
       return;
     }
     if (target == ControllerTarget.psp) {
@@ -592,5 +618,6 @@ class _ControllerPainter extends CustomPainter {
   bool shouldRepaint(covariant _ControllerPainter old) =>
       target != old.target ||
       mode != old.mode ||
+      wiiUController != old.wiiUController ||
       !mapEquals(values, old.values);
 }

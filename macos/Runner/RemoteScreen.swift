@@ -7,6 +7,34 @@ import Darwin
 import WebRTC
 import flutter_webrtc
 
+import CoreAudio
+
+// Cubeb's macOS device IDs are CoreAudio UIDs. Distinguish an absent
+// output from a failed property query without opening an audio stream.
+func cemuOutputAvailable(_ uid: String) -> Bool? {
+  var address = AudioObjectPropertyAddress(
+    mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+    mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+  var device = AudioDeviceID(kAudioObjectUnknown)
+  var size = UInt32(MemoryLayout.size(ofValue: device))
+  var key = uid as CFString
+  let status = withUnsafePointer(to: &key) {
+    AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                               UInt32(MemoryLayout<CFString>.size), $0, &size, &device)
+  }
+  guard status == noErr else { return nil }
+  if device == kAudioObjectUnknown { return false }
+  address.mSelector = kAudioDevicePropertyDeviceIsAlive
+  var alive: UInt32 = 0
+  size = UInt32(MemoryLayout.size(ofValue: alive))
+  guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &alive) == noErr else { return nil }
+  if alive == 0 { return false }
+  address.mScope = kAudioObjectPropertyScopeOutput
+  address.mSelector = kAudioDevicePropertyStreams
+  guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr else { return nil }
+  return size > 0
+}
+
 /// Fit supported screen aspects to source pixels with even codec dimensions.
 func remoteVideoCaptureSize(sourceWidth: Double, sourceHeight: Double,
                             widescreen: Bool = false) -> (width: Int, height: Int)? {
@@ -28,6 +56,7 @@ final class BroommRemoteScreen {
   private var revision = 0
   private var inputSocket: Int32 = -1
   private var inputEnabled = false
+  private var cemuPairing = false
   private var gameController: NSRunningApplication?
   private var previousBackgroundEvents: Bool?
 
@@ -39,6 +68,10 @@ final class BroommRemoteScreen {
       switch call.method {
       case "controller":
         self.inputEnabled = call.arguments as? Bool == true
+        self.updateControllerTimer()
+        reply(nil)
+      case "cemuPairing":
+        self.cemuPairing = call.arguments as? Bool == true
         self.updateControllerTimer()
         reply(nil)
       case "gameController":
@@ -56,6 +89,12 @@ final class BroommRemoteScreen {
           self.updateControllerTimer()
           reply(nil)
         } catch { reply(FlutterError(code: "controller", message: error.localizedDescription, details: nil)) }
+      case "cemuOutputAvailable":
+        guard let uid = call.arguments as? String else { reply(nil); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let available = cemuOutputAvailable(uid)
+          DispatchQueue.main.async { reply(available) }
+        }
       case "cemuState":
         do { reply(try self.recovery.cemuState(call.arguments as? [String: Any] ?? [:])) }
         catch { reply(FlutterError(code: "cemu", message: error.localizedDescription, details: nil)) }
@@ -113,7 +152,7 @@ final class BroommRemoteScreen {
   }
 
   private func observe(_ controller: GCController) {
-    controller.extendedGamepad?.valueChangedHandler = (inputEnabled || gameController != nil) ? { [weak self] _, _ in
+    controller.extendedGamepad?.valueChangedHandler = (inputEnabled || cemuPairing || gameController != nil) ? { [weak self] _, _ in
       DispatchQueue.main.async { self?.sampleController() }
     } : nil
   }
@@ -121,7 +160,7 @@ final class BroommRemoteScreen {
     controllerTimer?.invalidate()
     controllerTimer = nil
     for controller in GCController.controllers() { observe(controller) }
-    if inputEnabled || gameController != nil {
+    if inputEnabled || cemuPairing || gameController != nil {
       controllerTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { [weak self] _ in self?.sampleController() }
     }
   }
@@ -149,9 +188,22 @@ final class BroommRemoteScreen {
 
   private func sampleController() {
     let ownGameActive = gameController.map { !$0.isTerminated && NSWorkspace.shared.frontmostApplication?.processIdentifier == $0.processIdentifier } ?? false
-    guard (inputEnabled && NSApp.isActive) || (gameController != nil && (NSApp.isActive || ownGameActive)),
-          let controller = GCController.controllers().first, let pad = controller.extendedGamepad else {
-      channel.invokeMethod("pad", arguments: ["buttons": 0, "axes": [0,0,0,0,0,0], "connected": false]); return
+    let report = Self.controllerReport(GCController.controllers().first,
+      focused: NSApp.isActive || ownGameActive, playingCemu: cemuPairing || gameController != nil)
+    channel.invokeMethod("pad", arguments: report)
+  }
+
+  static func controllerReport(_ controller: GCController?, focused: Bool,
+                               playingCemu: Bool) -> [String: Any] {
+    guard let controller = controller, let pad = controller.extendedGamepad else {
+      return ["buttons": 0, "axes": [0,0,0,0,0,0], "connected": false]
+    }
+    let device = "\(ObjectIdentifier(controller))"
+    // A background game retains its physical assignment without receiving
+    // button presses intended for another app.
+    if !focused {
+      return ["device": device, "buttons": 0, "axes": [0,0,0,0,0,0],
+              "connected": playingCemu]
     }
     let buttons: [GCControllerButtonInput?] = [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY,
       pad.buttonOptions, pad.buttonHome, pad.buttonMenu, pad.leftThumbstickButton, pad.rightThumbstickButton,
@@ -161,7 +213,7 @@ final class BroommRemoteScreen {
     let values = [pad.leftThumbstick.xAxis.value, -pad.leftThumbstick.yAxis.value,
       pad.rightThumbstick.xAxis.value, -pad.rightThumbstick.yAxis.value,
       pad.leftTrigger.value, pad.rightTrigger.value]
-    channel.invokeMethod("pad", arguments: ["device": "\(ObjectIdentifier(controller))", "buttons": mask, "axes": values.map { Int(max(-1, min(1, $0)) * 32767) }, "connected": true])
+    return ["device": device, "buttons": mask, "axes": values.map { Int(max(-1, min(1, $0)) * 32767) }, "connected": true]
   }
 
   deinit {

@@ -46,6 +46,15 @@ bool FlutterWindow::OnCreate() {
       result->Success();
       return;
     }
+    if (call.method_name() == "foregroundPid") {
+      DWORD pid = 0;
+      HWND foreground = GetForegroundWindow();
+      if (foreground && GetWindowThreadProcessId(foreground, &pid) && pid)
+        result->Success(flutter::EncodableValue(static_cast<int64_t>(pid)));
+      else
+        result->Success();
+      return;
+    }
     if (call.method_name() != "isFullscreen") {
       result->NotImplemented();
       return;

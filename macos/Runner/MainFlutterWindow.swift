@@ -55,6 +55,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       guard let self = self else { return }
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
+      case "foregroundPid":
+        reply(NSWorkspace.shared.frontmostApplication?.processIdentifier)
       case "isFullscreen":
         reply(self.styleMask.contains(.fullScreen))
       case "show":
