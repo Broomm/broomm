@@ -182,7 +182,8 @@ class CemuRemoteInput {
     packet[20] = index;
     final connected = index == 0 && _present;
     packet[21] = connected ? 2 : 0;
-    packet[22] = 2; // DS4 protocol layout; Cemu maps this to the selected controller.
+    // Cemu maps the DS4 packet layout to the selected controller.
+    packet[22] = 2;
     packet[23] = 1;
     packet.setRange(24, 30, _mac);
     packet[30] = 5;
